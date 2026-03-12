@@ -1,0 +1,802 @@
+     1                                  
+     2                                  ; ------ DATA ----
+     3                                  
+     4 00000000 F0                       dtextcolor: db 0xF0
+     5                                  ; Text strings
+     6 00000001 4541535920284529        txt1: db 'EASY (E)'
+     7 00000009 0800                    txt1length: dw 8
+     8 0000000B 0600                    txt1row: dw 6
+     9 0000000D 1E00                    txt1col: dw 30
+    10                                  
+    11 0000000F 4D454449554D20284D-     txt2: db 'MEDIUM (M)'
+    11 00000018 29                 
+    12 00000019 0A00                    txt2length: dw 10
+    13 0000001B 0B00                    txt2row: dw 11
+    14 0000001D 1E00                    txt2col: dw 30
+    15                                  
+    16 0000001F 4841524420284829        txt3: db 'HARD (H)'
+    17 00000027 0800                    txt3length: dw 8
+    18 00000029 1000                    txt3row: dw 16
+    19 0000002B 1E00                    txt3col: dw 30
+    20                                  
+    21                                  
+    22                                  
+    23                                  ; White box (menu background) data
+    24 0000002D 20                      dboxchar: db 0x20          ; Space character
+    25 0000002E FB                      dboxcolor: db 0xFB         ; White on Cyan
+    26 0000002F 1900                    dboxstartcol: dw 25        ; Box starting column
+    27 00000031 0400                    dboxstartrow: dw 4         ; Box starting row
+    28 00000033 1E00                    dboxwidth: dw 30           ; Box width (30 columns)
+    29 00000035 1300                    dboxheight: dw 19          ; Box height (19 rows)
+    30                                  
+    31                                  ; Border data
+    32 00000037 20                      dborderchar: db 0x20       ; Space character
+    33 00000038 7B                      dbordercolor: db 0x7B      ; Light Grey on Cyan
+    34 00000039 1800                    dborderleftcol: dw 24      ; Left border column
+    35 0000003B 1800                    dborderupcol: dw 24        ; Top border column
+    36 0000003D 0300                    dborderuprow: dw 3         ; Top border row
+    37 0000003F 3700                    dborderrightcol: dw 55     ; Right border column
+    38 00000041 1600                    dborderdownrow: dw 22      ; Bottom border row
+    39 00000043 2000                    dbordertopwidth: dw 32     ; Top/bottom border width
+    40 00000045 1300                    dbordersideheight: dw 19   ; Left/right border height
+    41                                  
+    42                                  ; --- BALLOON 1 DATA (Left balloon) ---
+    43 00000047 0900                    bl1col: dw 9              ; Balloon left 1 base column
+    44 00000049 0900                    bl1row: dw 9              ; Balloon left 1 base row
+    45 0000004B 0500                    bl1w1len: dw 5            ; Balloon width 1
+    46 0000004D 0700                    bl1w2len: dw 7            ; Balloon width 2
+    47 0000004F 0300                    bl1w3len: dw 3            ; Balloon width 3
+    48 00000051 0200                    bl1threadlen: dw 2        ; Thread length
+    49 00000053 20                      bl1char: db 0x20          ; Balloon character (Space)
+    50 00000054 DD                      bl1color: db 0xDD         ; Balloon color (Light Magenta)
+    51 00000055 0B00                    bl1threadcol: dw 11       ; Thread column
+    52 00000057 0F00                    bl1threadrow: dw 15       ; Thread row
+    53                                  
+    54                                  ; --- BALLOON 2 DATA (Right balloon) ---
+    55 00000059 4100                    bl2col: dw 65             ; Balloon right base column
+    56 0000005B 0900                    bl2row: dw 9              ; Balloon right base row
+    57 0000005D 20                      bl2char: db 0x20          ; Balloon character (Space)
+    58 0000005E 99                      bl2color: db 0x99         ; Balloon color (Light Blue)
+    59 0000005F 4300                    bl2threadcol: dw 67       ; Thread column
+    60 00000061 0F00                    bl2threadrow: dw 15       ; Thread row
+    61                                  
+    62                                  ; ; Thread attributes (shared)
+    63                                  ; threadchar: db 0x7C       ; Thread character ('|')
+    64                                  ; threadcolor: db 0x77      ; Thread color (Light Grey on Cyan)
+    65                                  
+    66                                  ; ;---------  CLOUD-------------
+    67                                  ; cloudchar: db 0x20    
+    68                                  ; cloudcolor: db 0xFF       ; White on Cyan 
+    69                                  
+    70                                  ; ; Cloud 1 (top left)
+    71                                  ; cloud1col: dw 3
+    72                                  ; cloud1row: dw 3
+    73                                  
+    74                                  ; ; Cloud 2 (top right)
+    75                                  ; cloud2col: dw 58
+    76                                  ; cloud2row: dw 1
+    77                                  
+    78                                  ; ; Cloud 3 (middle left)
+    79                                  ; cloud3col: dw 3
+    80                                  ; cloud3row: dw 16
+    81                                  
+    82                                  ; ; Cloud 4 (middle right)
+    83                                  ; cloud4col: dw 69
+    84                                  ; cloud4row: dw 20
+    85                                  
+    86                                  ; ;subroutines
+    87                                  ; ;-------- DRAW CLOUD -----
+    88                                  ; draw_clouds:
+    89                                      ; push ax
+    90                                      ; push bx
+    91                                      ; push cx
+    92                                      
+    93                                    
+    94                                      ; mov bl, [cloudchar]
+    95                                      ; mov bh, [cloudcolor]
+    96                                      
+    97                                      ; ;            CLOUD 1 
+    98                                     ; ; Row 1 , top
+    99                                      ; mov ax, [cloud1col]
+   100                                      ; add ax, 4          
+   101                                      ; push ax
+   102                                      ; mov ax, [cloud1row]
+   103                                      ; push ax
+   104                                      ; call position
+   105                                      ; mov ax, bx
+   106                                      ; mov cx, 6        
+   107                                      ; call print
+   108                                      
+   109                                      ; ; Row 2 , upper middle 
+   110                                      ; mov ax, [cloud1col]
+   111                                      ; add ax, 2         
+   112                                      ; push ax
+   113                                      ; mov ax, [cloud1row]
+   114                                      ; add ax, 1           ; Row + 1
+   115                                      ; push ax
+   116                                      ; call position
+   117                                      ; mov ax, bx
+   118                                      ; mov cx, 10          ;Length 10
+   119                                      ; call print
+   120                                      
+   121                                      ; ; Row 3 (middle )
+   122                                      ; mov ax, [cloud1col] 
+   123                                      ; push ax             
+   124                                      ; mov ax, [cloud1row]
+   125                                      ; add ax, 2        
+   126                                      ; push ax
+   127                                      ; call position
+   128                                      ; mov ax, bx
+   129                                      ; mov cx, 14       
+   130                                      ; call print
+   131                                      
+   132                                      ; ; Row 4 
+   133                                      ; mov ax, [cloud1col]
+   134                                      ; add ax, 3        
+   135                                      ; push ax
+   136                                      ; mov ax, [cloud1row]
+   137                                      ; add ax, 3         
+   138                                      ; push ax
+   139                                      ; call position
+   140                                      ; mov ax, bx
+   141                                      ; mov cx, 8          
+   142                                      ; call print
+   143                                      
+   144                                      ; ;CLOUD 2
+   145                                  	
+   146                                  	    ; mov ax, [cloud2col]
+   147                                      ; add ax, 5
+   148                                      ; push ax
+   149                                      ; mov ax, [cloud2row]
+   150                                      ; push ax
+   151                                      ; call position
+   152                                      ; mov ax, bx
+   153                                      ; mov cx, 7
+   154                                      ; call print
+   155                                      
+   156                                      ; ; Row 2
+   157                                      ; mov ax, [cloud2col]
+   158                                      ; add ax, 2
+   159                                      ; push ax
+   160                                      ; mov ax, [cloud2row]
+   161                                      ; add ax, 1
+   162                                      ; push ax
+   163                                      ; call position
+   164                                      ; mov ax, bx
+   165                                      ; mov cx, 13
+   166                                      ; call print
+   167                                      
+   168                                      ; ; Row 3
+   169                                      ; mov ax, [cloud2col]
+   170                                      ; push ax
+   171                                      ; mov ax, [cloud2row]
+   172                                      ; add ax, 2
+   173                                      ; push ax
+   174                                      ; call position
+   175                                      ; mov ax, bx
+   176                                      ; mov cx, 17
+   177                                      ; call print
+   178                                      
+   179                                      ; ; Row 4
+   180                                      ; mov ax, [cloud2col]
+   181                                      ; add ax, 4
+   182                                      ; push ax
+   183                                      ; mov ax, [cloud2row]
+   184                                      ; add ax, 3
+   185                                      ; push ax
+   186                                      ; call position
+   187                                      ; mov ax, bx
+   188                                      ; mov cx, 9
+   189                                      ; call print
+   190                                      
+   191                                      ; ; CLOUD 3
+   192                                      ; ; Row 1
+   193                                      ; mov ax, [cloud3col]
+   194                                      ; add ax, 2
+   195                                      ; push ax
+   196                                      ; mov ax, [cloud3row]
+   197                                      ; push ax
+   198                                      ; call position
+   199                                      ; mov ax, bx
+   200                                      ; mov cx, 3
+   201                                      ; call print
+   202                                      
+   203                                      ; ; Row 2
+   204                                      ; mov ax, [cloud3col]
+   205                                      ; push ax
+   206                                      ; mov ax, [cloud3row]
+   207                                      ; add ax, 1
+   208                                      ; push ax
+   209                                      ; call position
+   210                                      ; mov ax, bx
+   211                                      ; mov cx, 7
+   212                                      ; call print
+   213                                      
+   214                                      ; ; Row 3
+   215                                      ; mov ax, [cloud3col]
+   216                                      ; add ax, 1
+   217                                      ; push ax
+   218                                      ; mov ax, [cloud3row]
+   219                                      ; add ax, 2
+   220                                      ; push ax
+   221                                      ; call position
+   222                                      ; mov ax, bx
+   223                                      ; mov cx, 5
+   224                                      ; call print
+   225                                      
+   226                                      ; ; CLOUD 4
+   227                                      ; ; Row 1
+   228                                      ; mov ax, [cloud4col]
+   229                                      ; add ax, 2
+   230                                      ; push ax
+   231                                      ; mov ax, [cloud4row]
+   232                                      ; push ax
+   233                                      ; call position
+   234                                      ; mov ax, bx
+   235                                      ; mov cx, 5
+   236                                      ; call print
+   237                                      
+   238                                      ; ; Row 2
+   239                                      ; mov ax, [cloud4col]
+   240                                      ; push ax
+   241                                      ; mov ax, [cloud4row]
+   242                                      ; add ax, 1
+   243                                      ; push ax
+   244                                      ; call position
+   245                                      ; mov ax, bx
+   246                                      ; mov cx, 9
+   247                                      ; call print
+   248                                      
+   249                                      ; ; Row 3
+   250                                      ; mov ax, [cloud4col]
+   251                                      ; add ax, 2
+   252                                      ; push ax
+   253                                      ; mov ax, [cloud4row]
+   254                                      ; add ax, 2
+   255                                      ; push ax
+   256                                      ; call position
+   257                                      ; mov ax, bx
+   258                                      ; mov cx, 5
+   259                                      ; call print
+   260                                      
+   261                                      ; pop cx
+   262                                      ; pop bx
+   263                                      ; pop ax
+   264                                      ; ret
+   265                                  
+   266                                  
+   267                                  ; clrscr:
+   268                                      ; mov ax, 0xb800
+   269                                      ; mov es, ax
+   270                                      ; mov di, 0
+   271                                      ; mov al, ' '
+   272                                      ; mov ah, 0x07
+   273                                  ; clearing:
+   274                                      ; mov word[es:di], ax
+   275                                      ; add di, 2
+   276                                      ; cmp di, 4000
+   277                                      ; jne clearing
+   278                                      ; ret
+   279                                      
+   280                                  ; position:
+   281                                      ; push bp
+   282                                      ; mov bp, sp
+   283                                      ; push ax
+   284                                      
+   285                                      ; mov ax, [videomembase]
+   286                                      ; mov es, ax              
+   287                                      ; mov al, [screencols]
+   288                                      ; mul byte [bp+4]
+   289                                      ; add ax, [bp+6]       
+   290                                      ; shl ax, 1             
+   291                                      ; mov si, ax    
+   292                                      
+   293                                      ; pop ax
+   294                                      ; pop bp
+   295                                      ; ret 4
+   296                                  
+   297                                  ; balloon:
+   298                                      ; push cx
+   299                                  ; printballoon:
+   300                                      ; mov [es:di], ax
+   301                                      ; add di,2
+   302                                      ; loop printballoon
+   303                                      ; pop cx
+   304                                      ; ret
+   305                                  
+   306                                  ; thread:
+   307                                      ; push cx            
+   308                                  ; threadloop:
+   309                                      ; mov [es:di], ax    
+   310                                      ; add di, 160     
+   311                                      ; loop threadloop
+   312                                      ; pop cx
+   313                                      ; ret
+   314                                  
+   315                                  ; print:
+   316                                      ; push bp
+   317                                      ; mov bp,sp
+   318                                      ; push ax
+   319                                      ; push di
+   320                                      ; push es
+   321                                      ; mov di,si
+   322                                      ; call balloon 
+   323                                      ; pop es
+   324                                      ; pop di
+   325                                      ; pop ax
+   326                                      ; pop bp
+   327                                      ; ret
+   328                                  
+   329                                  dprinttext:
+   330 00000063 55                          push bp
+   331 00000064 89E5                        mov bp, sp
+   332 00000066 06                          push es
+   333 00000067 50                          push ax
+   334 00000068 51                          push cx
+   335 00000069 57                          push di
+   336 0000006A 56                          push si
+   337                                  
+   338                                      mov ax, [videomembase]
+   338          ******************       error: symbol `videomembase' not defined
+   339 0000006B 8EC0                        mov es, ax
+   340 0000006D 8B7E08                      mov di, [bp+8] 
+   341 00000070 8B7606                      mov si, [bp+6]
+   342 00000073 8B4E04                      mov cx, [bp+4]
+   343 00000076 8A26[0000]                  mov ah, [dtextcolor]
+   344                                  
+   345                                  dnextchar:
+   346 0000007A 8A04                        mov al, [si]
+   347 0000007C 268905                      mov [es:di], ax
+   348 0000007F 83C702                      add di, 2
+   349 00000082 46                          inc si
+   350 00000083 E2F5                        loop dnextchar
+   351                                  
+   352 00000085 5E                          pop si
+   353 00000086 5F                          pop di
+   354 00000087 59                          pop cx
+   355 00000088 58                          pop ax
+   356 00000089 07                          pop es
+   357 0000008A 5D                          pop bp
+   358 0000008B C20400                      ret 4
+   359                                  
+   360                                  ; rectangle:
+   361                                      ; push cx 
+   362                                  ; rec:
+   363                                      ; mov [es:di], ax
+   364                                      ; add di,2
+   365                                      ; loop rec
+   366                                      ; pop cx
+   367                                      ; ret
+   368                                  
+   369                                  ; printrec:
+   370                                      ; push bp
+   371                                      ; mov bp,sp
+   372                                      ; push ax
+   373                                      ; push di
+   374                                      ; push es
+   375                                      ; mov di,si
+   376                                      ; call rectangle 
+   377                                      ; pop es
+   378                                      ; pop di
+   379                                      ; pop ax
+   380                                      ; pop bp
+   381                                      ; ret
+   382                                  
+   383                                  ; vertline:
+   384                                      ; push cx 
+   385                                  ; verticalline:
+   386                                      ; mov [es:di], ax
+   387                                      ; add di,160
+   388                                      ; loop verticalline
+   389                                      ; pop cx
+   390                                      ; ret
+   391                                  
+   392                                  ; printvert:
+   393                                      ; push bp
+   394                                      ; mov bp,sp
+   395                                      ; push ax
+   396                                      ; push di
+   397                                      ; push es
+   398                                      ; mov di,si
+   399                                      ; call vertline 
+   400                                      ; pop es
+   401                                      ; pop di
+   402                                      ; pop ax
+   403                                      ; pop bp
+   404                                      ; ret
+   405                                  
+   406                                  ; fillbackground:
+   407                                      ; mov ax, [videomembase]
+   408                                      ; mov es, ax
+   409                                      ; mov di, 0          
+   410                                      ; mov cx, [screensize]
+   411                                      ; mov al, [spacechar]      
+   412                                      ; mov ah, [bgcolorbyte]
+   413                                  ; fillloop:
+   414                                      ; mov [es:di], ax
+   415                                      ; add di, 2   
+   416                                      ; loop fillloop
+   417                                      ; ret 
+   418                                  
+   419                                  draw_difficulty_screen:
+   420                                      ; ; Disable blinking
+   421                                      ; mov ax, 1003h
+   422                                      ; mov bl, [cursoroff]
+   423                                      ; int 10h
+   424                                      call clrscr
+   424          ******************       error: symbol `clrscr' not defined
+   425                                      call fillbackground    
+   425          ******************       error: symbol `fillbackground' not defined
+   426                                      call draw_clouds
+   426          ******************       error: symbol `draw_clouds' not defined
+   427                                      ; Load box color into BX
+   428 0000008E 8A1E[2D00]                  mov bl, [dboxchar]
+   429 00000092 8A3E[2E00]                  mov bh, [dboxcolor]
+   430                                      
+   431                                      ; Draw white box (menu background) - 19 rows
+   432 00000096 8B16[3100]                  mov dx, [dboxstartrow]    ; Start at row 4
+   433 0000009A 8B0E[3500]                  mov cx, [dboxheight]      ; 19 rows total
+   434                                      
+   435                                  ddrawboxloop:
+   436 0000009E A1[2F00]                    mov ax, [dboxstartcol]
+   437 000000A1 50                          push ax
+   438 000000A2 52                          push dx
+   439                                      call position
+   439          ******************       error: symbol `position' not defined
+   440 000000A3 89D8                        mov ax, bx
+   441 000000A5 51                          push cx
+   442 000000A6 8B0E[3300]                  mov cx, [dboxwidth]
+   443                                      call printrec
+   443          ******************       error: symbol `printrec' not defined
+   444 000000AA 59                          pop cx
+   445 000000AB 42                          inc dx
+   446 000000AC E2F0                        loop ddrawboxloop
+   447                                      
+   448                                  ; Load border color into BX
+   449 000000AE 8A1E[3700]                  mov bl, [dborderchar]
+   450 000000B2 8A3E[3800]                  mov bh, [dbordercolor]
+   451                                      
+   452                                      ; Border left
+   453 000000B6 A1[3900]                    mov ax, [dborderleftcol]
+   454 000000B9 50                          push ax
+   455 000000BA A1[3100]                    mov ax, [dboxstartrow]
+   456 000000BD 50                          push ax
+   457                                      call position
+   457          ******************       error: symbol `position' not defined
+   458 000000BE 89D8                        mov ax, bx
+   459 000000C0 8B0E[4500]                  mov cx, [dbordersideheight]
+   460                                      call printvert
+   460          ******************       error: symbol `printvert' not defined
+   461                                      
+   462                                      ; Border top
+   463 000000C4 A1[3B00]                    mov ax, [dborderupcol]
+   464 000000C7 50                          push ax
+   465 000000C8 A1[3D00]                    mov ax, [dborderuprow]
+   466 000000CB 50                          push ax
+   467                                      call position
+   467          ******************       error: symbol `position' not defined
+   468 000000CC 89D8                        mov ax, bx
+   469 000000CE 8B0E[4300]                  mov cx, [dbordertopwidth]
+   470                                      call printrec
+   470          ******************       error: symbol `printrec' not defined
+   471                                      
+   472                                      ; Border right
+   473 000000D2 A1[3F00]                    mov ax, [dborderrightcol]
+   474 000000D5 50                          push ax
+   475 000000D6 A1[3100]                    mov ax, [dboxstartrow]
+   476 000000D9 50                          push ax
+   477                                      call position
+   477          ******************       error: symbol `position' not defined
+   478 000000DA 89D8                        mov ax, bx
+   479 000000DC 8B0E[4500]                  mov cx, [dbordersideheight]
+   480                                      call printvert
+   480          ******************       error: symbol `printvert' not defined
+   481                                      
+   482                                      ; Border bottom
+   483 000000E0 A1[3B00]                    mov ax, [dborderupcol]
+   484 000000E3 50                          push ax
+   485 000000E4 A1[4100]                    mov ax, [dborderdownrow]
+   486 000000E7 50                          push ax
+   487                                      call position
+   487          ******************       error: symbol `position' not defined
+   488 000000E8 89D8                        mov ax, bx
+   489 000000EA 8B0E[4300]                  mov cx, [dbordertopwidth]
+   490                                      call printrec
+   490          ******************       error: symbol `printrec' not defined
+   491                                      
+   492                                      ; --- BALLOON 1 (Left) ---
+   493 000000EE 8A1E[5300]                  mov bl, [bl1char]
+   494 000000F2 8A3E[5400]                  mov bh, [bl1color]
+   495                                      
+   496                                      ; Row 1
+   497 000000F6 A1[4700]                    mov ax, [bl1col]
+   498 000000F9 50                          push ax
+   499 000000FA A1[4900]                    mov ax, [bl1row]
+   500 000000FD 50                          push ax
+   501                                      call position          
+   501          ******************       error: symbol `position' not defined
+   502 000000FE 89D8                        mov ax, bx
+   503 00000100 8B0E[4B00]                  mov cx, [bl1w1len]
+   504                                      call print
+   504          ******************       error: symbol `print' not defined
+   505                                      
+   506                                      ; Row 2
+   507 00000104 A1[4700]                    mov ax, [bl1col]
+   508 00000107 83E801                      sub ax, 1
+   509 0000010A 50                          push ax
+   510 0000010B A1[4900]                    mov ax, [bl1row]
+   511 0000010E 83C001                      add ax, 1
+   512 00000111 50                          push ax
+   513                                      call position          
+   513          ******************       error: symbol `position' not defined
+   514 00000112 89D8                        mov ax, bx
+   515 00000114 8B0E[4D00]                  mov cx, [bl1w2len]
+   516                                      call print
+   516          ******************       error: symbol `print' not defined
+   517                                      
+   518                                      ; Row 3
+   519 00000118 A1[4700]                    mov ax, [bl1col]
+   520 0000011B 83E801                      sub ax, 1
+   521 0000011E 50                          push ax
+   522 0000011F A1[4900]                    mov ax, [bl1row]
+   523 00000122 83C002                      add ax, 2
+   524 00000125 50                          push ax
+   525                                      call position          
+   525          ******************       error: symbol `position' not defined
+   526 00000126 89D8                        mov ax, bx
+   527 00000128 8B0E[4D00]                  mov cx, [bl1w2len]
+   528                                      call print
+   528          ******************       error: symbol `print' not defined
+   529                                      
+   530                                      ; Row 4
+   531 0000012C A1[4700]                    mov ax, [bl1col]
+   532 0000012F 83E801                      sub ax, 1
+   533 00000132 50                          push ax
+   534 00000133 A1[4900]                    mov ax, [bl1row]
+   535 00000136 83C003                      add ax, 3
+   536 00000139 50                          push ax
+   537                                      call position          
+   537          ******************       error: symbol `position' not defined
+   538 0000013A 89D8                        mov ax, bx
+   539 0000013C 8B0E[4D00]                  mov cx, [bl1w2len]
+   540                                      call print
+   540          ******************       error: symbol `print' not defined
+   541                                      
+   542                                      ; Row 5
+   543 00000140 A1[4700]                    mov ax, [bl1col]
+   544 00000143 50                          push ax
+   545 00000144 A1[4900]                    mov ax, [bl1row]
+   546 00000147 83C004                      add ax, 4
+   547 0000014A 50                          push ax
+   548                                      call position          
+   548          ******************       error: symbol `position' not defined
+   549 0000014B 89D8                        mov ax, bx
+   550 0000014D 8B0E[4B00]                  mov cx, [bl1w1len]
+   551                                      call print
+   551          ******************       error: symbol `print' not defined
+   552                                      
+   553                                      ; Row 6
+   554 00000151 A1[4700]                    mov ax, [bl1col]
+   555 00000154 83C001                      add ax, 1
+   556 00000157 50                          push ax
+   557 00000158 A1[4900]                    mov ax, [bl1row]
+   558 0000015B 83C005                      add ax, 5
+   559 0000015E 50                          push ax
+   560                                      call position          
+   560          ******************       error: symbol `position' not defined
+   561 0000015F 89D8                        mov ax, bx
+   562 00000161 8B0E[4F00]                  mov cx, [bl1w3len]
+   563                                      call print
+   563          ******************       error: symbol `print' not defined
+   564                                      
+   565                                      ; Thread
+   566                                      mov bl, [threadchar]
+   566          ******************       error: symbol `threadchar' not defined
+   567                                      mov bh, [threadcolor]
+   567          ******************       error: symbol `threadcolor' not defined
+   568                                      
+   569 00000165 A1[5500]                    mov ax, [bl1threadcol]
+   570 00000168 50                          push ax
+   571 00000169 A1[5700]                    mov ax, [bl1threadrow]
+   572 0000016C 50                          push ax
+   573                                      call position 
+   573          ******************       error: symbol `position' not defined
+   574 0000016D 89F7                        mov di, si    
+   575 0000016F 89D8                        mov ax, bx
+   576 00000171 8B0E[5100]                  mov cx, [bl1threadlen]
+   577                                      call thread
+   577          ******************       error: symbol `thread' not defined
+   578                                      
+   579                                      ; --- BALLOON 2 (Right) ---
+   580 00000175 8A1E[5D00]                  mov bl, [bl2char]
+   581 00000179 8A3E[5E00]                  mov bh, [bl2color]
+   582                                      
+   583                                      ; Row 1
+   584 0000017D A1[5900]                    mov ax, [bl2col]
+   585 00000180 50                          push ax
+   586 00000181 A1[5B00]                    mov ax, [bl2row]
+   587 00000184 50                          push ax
+   588                                      call position          
+   588          ******************       error: symbol `position' not defined
+   589 00000185 89D8                        mov ax, bx
+   590 00000187 8B0E[4B00]                  mov cx, [bl1w1len]
+   591                                      call print
+   591          ******************       error: symbol `print' not defined
+   592                                      
+   593                                      ; Row 2
+   594 0000018B A1[5900]                    mov ax, [bl2col]
+   595 0000018E 83E801                      sub ax, 1
+   596 00000191 50                          push ax
+   597 00000192 A1[5B00]                    mov ax, [bl2row]
+   598 00000195 83C001                      add ax, 1
+   599 00000198 50                          push ax
+   600                                      call position          
+   600          ******************       error: symbol `position' not defined
+   601 00000199 89D8                        mov ax, bx
+   602 0000019B 8B0E[4D00]                  mov cx, [bl1w2len]
+   603                                      call print
+   603          ******************       error: symbol `print' not defined
+   604                                      
+   605                                      ; Row 3
+   606 0000019F A1[5900]                    mov ax, [bl2col]
+   607 000001A2 83E801                      sub ax, 1
+   608 000001A5 50                          push ax
+   609 000001A6 A1[5B00]                    mov ax, [bl2row]
+   610 000001A9 83C002                      add ax, 2
+   611 000001AC 50                          push ax
+   612                                      call position          
+   612          ******************       error: symbol `position' not defined
+   613 000001AD 89D8                        mov ax, bx
+   614 000001AF 8B0E[4D00]                  mov cx, [bl1w2len]
+   615                                      call print
+   615          ******************       error: symbol `print' not defined
+   616                                      
+   617                                      ; Row 4
+   618 000001B3 A1[5900]                    mov ax, [bl2col]
+   619 000001B6 83E801                      sub ax, 1
+   620 000001B9 50                          push ax
+   621 000001BA A1[5B00]                    mov ax, [bl2row]
+   622 000001BD 83C003                      add ax, 3
+   623 000001C0 50                          push ax
+   624                                      call position          
+   624          ******************       error: symbol `position' not defined
+   625 000001C1 89D8                        mov ax, bx
+   626 000001C3 8B0E[4D00]                  mov cx, [bl1w2len]
+   627                                      call print
+   627          ******************       error: symbol `print' not defined
+   628                                      
+   629                                      ; Row 5
+   630 000001C7 A1[5900]                    mov ax, [bl2col]
+   631 000001CA 50                          push ax
+   632 000001CB A1[5B00]                    mov ax, [bl2row]
+   633 000001CE 83C004                      add ax, 4
+   634 000001D1 50                          push ax
+   635                                      call position          
+   635          ******************       error: symbol `position' not defined
+   636 000001D2 89D8                        mov ax, bx
+   637 000001D4 8B0E[4B00]                  mov cx, [bl1w1len]
+   638                                      call print
+   638          ******************       error: symbol `print' not defined
+   639                                      
+   640                                      ; Row 6
+   641 000001D8 A1[5900]                    mov ax, [bl2col]
+   642 000001DB 83C001                      add ax, 1
+   643 000001DE 50                          push ax
+   644 000001DF A1[5B00]                    mov ax, [bl2row]
+   645 000001E2 83C005                      add ax, 5
+   646 000001E5 50                          push ax
+   647                                      call position          
+   647          ******************       error: symbol `position' not defined
+   648 000001E6 89D8                        mov ax, bx
+   649 000001E8 8B0E[4F00]                  mov cx, [bl1w3len]
+   650                                      call print
+   650          ******************       error: symbol `print' not defined
+   651                                      
+   652                                      ;thread
+   653                                      mov bl, [threadchar]
+   653          ******************       error: symbol `threadchar' not defined
+   654                                      mov bh, [threadcolor]
+   654          ******************       error: symbol `threadcolor' not defined
+   655                                      
+   656 000001EC A1[5F00]                    mov ax, [bl2threadcol]
+   657 000001EF 50                          push ax
+   658 000001F0 A1[6100]                    mov ax, [bl2threadrow]
+   659 000001F3 50                          push ax
+   660                                      call position 
+   660          ******************       error: symbol `position' not defined
+   661 000001F4 89F7                        mov di, si    
+   662 000001F6 89D8                        mov ax, bx
+   663 000001F8 8B0E[5100]                  mov cx, [bl1threadlen]
+   664                                      call thread
+   664          ******************       error: symbol `thread' not defined
+   665                                      
+   666                                      ; --- TEXT 1
+   667 000001FC A1[0D00]                    mov ax, [txt1col]
+   668 000001FF 50                          push ax
+   669 00000200 A1[0B00]                    mov ax, [txt1row]
+   670 00000203 50                          push ax
+   671                                      call position
+   671          ******************       error: symbol `position' not defined
+   672                                      
+   673 00000204 56                          push si
+   674 00000205 B8[0100]                    mov ax, txt1
+   675 00000208 50                          push ax
+   676 00000209 FF36[0900]                  push word[txt1length]
+   677 0000020D E853FE                      call dprinttext
+   678                                      
+   679                                      ; --- TEXT 2
+   680 00000210 A1[1D00]                    mov ax, [txt2col]
+   681 00000213 50                          push ax
+   682 00000214 A1[1B00]                    mov ax, [txt2row]
+   683 00000217 50                          push ax
+   684                                      call position
+   684          ******************       error: symbol `position' not defined
+   685                                      
+   686 00000218 56                          push si
+   687 00000219 B8[0F00]                    mov ax, txt2
+   688 0000021C 50                          push ax
+   689 0000021D FF36[1900]                  push word[txt2length]
+   690 00000221 E83FFE                      call dprinttext
+   691                                      
+   692                                      ; --- TEXT 3
+   693 00000224 A1[2B00]                    mov ax, [txt3col]
+   694 00000227 50                          push ax
+   695 00000228 A1[2900]                    mov ax, [txt3row]
+   696 0000022B 50                          push ax
+   697                                      call position
+   697          ******************       error: symbol `position' not defined
+   698                                      
+   699 0000022C 56                          push si
+   700 0000022D B8[1F00]                    mov ax, txt3
+   701 00000230 50                          push ax
+   702 00000231 FF36[2700]                  push word[txt3length]
+   703 00000235 E82BFE                      call dprinttext
+   704                                      
+   705                                  	
+   706                                  	
+   707                                    
+   708                                      readkey_diff: ;reading e  key press 
+   709 00000238 B400                        mov ah, 0
+   710 0000023A CD16                        int 16h
+   711                                  	
+   712 0000023C 3C65                        cmp al, 'e'
+   713 0000023E 0F849F00                    je go_easy
+   714 00000242 3C6D                    	cmp al,'m'
+   715 00000244 0F84A100                	je go_medium
+   716                                  	
+   717 00000248 3C68                    	cmp al,'h'
+   718 0000024A 0F84A300                	je go_hard
+   719 0000024E EBE8                        jmp readkey_diff
+   720                                  	go_easy:
+   721                                      mov byte [current_screen], 4
+   721          ******************       error: symbol `current_screen' not defined
+   722                                  	; call clrscr
+   723                                  	; call fillbackground
+   724                                  
+   725                                      call draw_easy_screen
+   725          ******************       error: symbol `draw_easy_screen' not defined
+   726                                  	
+   727                                  	go_medium:
+   728                                      mov byte [current_screen], 5
+   728          ******************       error: symbol `current_screen' not defined
+   729                                      call draw_gameplay_screen
+   729          ******************       error: symbol `draw_gameplay_screen' not defined
+   730                                  	
+   731                                  	
+   732                                  		
+   733                                  	go_hard:
+   734                                      mov byte [current_screen], 6
+   734          ******************       error: symbol `current_screen' not defined
+   735                                      call draw_hard_screen
+   735          ******************       error: symbol `draw_hard_screen' not defined
+   736                                  	
+   737                                  	  ; jmp eballoon_loop 
+   738                                  
+   739                                  ; ego_easy:
+   740                                  
+   741                                      ; call draw_easy_screen    ; or the label used in easy.asm
+   742                                      ; ret
+   743                                  
+   744                                  	
+   745 00000250 B8004C                      mov ax, 0x4C00
+   746 00000253 CD21                        int 21h

@@ -1,0 +1,1149 @@
+     1                                  ;gameover.asm
+     2                                  extern gcurrent_score
+     3                                  ; ------ DATA ----
+     4                                  
+     5 00000000 BB                      gobgcolorbyte: db 0xBB      ; bgr color attribute (high byte)
+     6 00000001 00B8                    govideomembase: dw 0xB800   ; base address for video memory, b800h
+     7 00000003 50                      goscreencols: db 80         ; total cols = 80
+     8 00000004 A00F                    goscreensize: dw 4000       ; total size 4000
+     9 00000006 20                      gospacechar: db 0x20        ; space ascii
+    10 00000007 00                      gocursoroff: db 0           ; value to disable the blinking cursor, 0
+    11                                  
+    12                                  ; buttons attribute
+    13 00000008 B9                      gobuttoncolor: db 0xB9
+    14                                  
+    15                                  ;---------  CLOUD-------------
+    16 00000009 20                      gocloudchar: db 0x20     
+    17 0000000A FF                      gocloudcolor: db 0xFF        ; White on Cyan 
+    18                                  
+    19                                  ; Cloud 1 (top left)
+    20 0000000B 0300                    gocloud1col: dw 3
+    21 0000000D 0300                    gocloud1row: dw 3
+    22                                  
+    23                                  ; Cloud 2 (top right)
+    24 0000000F 3400                    gocloud2col: dw 52
+    25 00000011 0100                    gocloud2row: dw 1
+    26                                  
+    27                                  ; Cloud 3 (middle left)
+    28 00000013 0300                    gocloud3col: dw 3
+    29 00000015 1000                    gocloud3row: dw 16
+    30                                  
+    31                                  ; Cloud 4 (middle right)
+    32 00000017 4500                    gocloud4col: dw 69
+    33 00000019 1400                    gocloud4row: dw 20
+    34                                  
+    35                                  
+    36                                  ; Text strings
+    37 0000001B 424554544552204C55-     gotext: db 'BETTER LUCK NEXT TIME!'
+    37 00000024 434B204E4558542054-
+    37 0000002D 494D4521           
+    38 00000031 1600                    gotextlength: dw 22
+    39 00000033 1200                    gotextrow: dw 18
+    40 00000035 1C00                    gotextcol: dw 28
+    41                                  
+    42 00000037 506C61792041676169-     goplay: db 'Play Again (P)'
+    42 00000040 6E20285029         
+    43 00000045 0E00                    goplaylength: dw 14
+    44 00000047 1700                    goplayrow: dw 23
+    45 00000049 1300                    goplaycol: dw 19
+    46                                  
+    47 0000004B 4578697420284529        gotext2: db 'Exit (E)'
+    48 00000053 0800                    gotext2length: dw 8
+    49 00000055 1700                    gotext2row: dw 23
+    50 00000057 3200                    gotext2col: dw 50
+    51                                  
+    52 00000059 46494E414C2053434F-     gotext3: db 'FINAL SCORE: '
+    52 00000062 52453A20           
+    53 00000066 0D00                    gotext3length: dw 13
+    54 00000068 0500                    gotext3row: dw 5
+    55 0000006A 2100                    gotext3col: dw 33
+    56                                  
+    57                                  ; Text color
+    58 0000006C B0                      gotextcolor: db 0xB0        ; Black on Cyan
+    59                                  
+    60                                  
+    61                                  ; --- LETTER G DATA ---
+    62 0000006D 0600                    gogcol: dw 6                ; G letter column
+    63 0000006F 0800                    gogrow: dw 8                ; G letter row
+    64 00000071 0600                    gogh1len: dw 6              ; G horizontal line 1 length
+    65 00000073 0600                    gogv1len: dw 6              ; G vertical line 1 length
+    66 00000075 0E00                    gogh2row: dw 14             ; G horizontal line 2 row
+    67 00000077 0B00                    gogv2col: dw 11             ; G vertical line 2 column
+    68 00000079 0C00                    gogv2row: dw 12             ; G vertical line 2 row
+    69 0000007B 0300                    gogv2len: dw 3              ; G vertical line 2 length
+    70 0000007D 0900                    gogh3col: dw 9              ; G horizontal line 3 column
+    71 0000007F 0B00                    gogh3row: dw 11             ; G horizontal line 3 row
+    72 00000081 0300                    gogh3len: dw 3              ; G horizontal line 3 length
+    73 00000083 9B                      gogcolor: db 0x9B           ; G color (Red on Cyan)
+    74                                  
+    75                                  ; --- LETTER A DATA ---
+    76 00000084 1200                    goacol: dw 18               ; A letter column (for diagonals)
+    77 00000086 0A00                    goarow: dw 10               ; A letter row
+    78 00000088 0500                    goadiaglen: dw 5            ; A diagonal length
+    79 0000008A 1000                    goah1col: dw 16             ; A horizontal line column
+    80 0000008C 0D00                    goah1row: dw 13             ; A horizontal line row
+    81 0000008E 0500                    goah1len: dw 5              ; A horizontal line length
+    82 00000090 9B                      goacolor: db 0x9B           ; A color (Black on Cyan)
+    83                                  
+    84                                  ; --- LETTER M DATA ---
+    85 00000091 1800                    gomcol: dw 24               ; M letter left column
+    86 00000093 0A00                    gomrow: dw 10               ; M letter row
+    87 00000095 0500                    gomvlen: dw 5               ; M vertical line length
+    88 00000097 1D00                    gomrvcol: dw 29             ; M right vertical column
+    89 00000099 0300                    gomdiaglen: dw 3            ; M diagonal length
+    90 0000009B 9B                      gomcolor: db 0x9B           ; M color (Black on Cyan)
+    91                                  
+    92                                  ; --- LETTER E1 DATA ---
+    93 0000009C 1F00                    goe1col: dw 31              ; E1 letter column
+    94 0000009E 0A00                    goe1row: dw 10              ; E1 letter row
+    95 000000A0 0500                    goe1vlen: dw 5              ; E1 vertical length
+    96 000000A2 0500                    goe1h1len: dw 5             ; E1 horizontal line 1 length
+    97 000000A4 0C00                    goe1h2row: dw 12            ; E1 horizontal line 2 row
+    98 000000A6 0E00                    goe1h3row: dw 14            ; E1 horizontal line 3 row
+    99 000000A8 9B                      goe1color: db 0x9B          ; E1 color (Black on Cyan)
+   100                                  
+   101                                  ; --- LETTER O DATA ---
+   102 000000A9 2700                    gocol: dw 39                ; O letter column
+   103 000000AB 0800                    goorow: dw 8                ; O letter row
+   104 000000AD 0700                    gooh1len: dw 7              ; O horizontal line 1 length
+   105 000000AF 0700                    goov1len: dw 7              ; O vertical line 1 length
+   106 000000B1 0E00                    gooh2row: dw 14             ; O horizontal line 2 row
+   107 000000B3 2D00                    goorvcol: dw 45             ; O right vertical column
+   108 000000B5 9B                      gocolor: db 0x9B            ; O color (Red on Cyan)
+   109                                  
+   110                                  ; --- LETTER V DATA ---
+   111 000000B6 3000                    govcol: dw 48               ; V letter left diagonal column
+   112 000000B8 0A00                    govrow: dw 10               ; V letter row
+   113 000000BA 0500                    govdiaglen: dw 5            ; V diagonal length
+   114 000000BC 3800                    govrdiagcol: dw 56          ; V right diagonal column
+   115 000000BE 9B                      govcolor: db 0x9B           ; V color (Black on Cyan)
+   116                                  
+   117                                  ; --- LETTER E2 DATA ---
+   118 000000BF 3A00                    goe2col: dw 58              ; E2 letter column
+   119 000000C1 0A00                    goe2row: dw 10              ; E2 letter row
+   120 000000C3 0500                    goe2vlen: dw 5              ; E2 vertical length
+   121 000000C5 0500                    goe2h1len: dw 5             ; E2 horizontal line 1 length
+   122 000000C7 0C00                    goe2h2row: dw 12            ; E2 horizontal line 2 row
+   123 000000C9 0E00                    goe2h3row: dw 14            ; E2 horizontal line 3 row
+   124 000000CB 9B                      goe2color: db 0x9B          ; E2 color (Black on Cyan)
+   125                                  
+   126                                  ; --- LETTER R DATA ---
+   127 000000CC 4100                    gorcol: dw 65               ; R letter column
+   128 000000CE 0A00                    gorrow: dw 10               ; R letter row
+   129 000000D0 0500                    gorvlen: dw 5               ; R vertical length
+   130 000000D2 0600                    gorh1len: dw 6              ; R horizontal line 1 length
+   131 000000D4 0C00                    gorh2row: dw 12             ; R horizontal line 2 row
+   132 000000D6 4600                    gorrvcol: dw 70             ; R right vertical column
+   133 000000D8 0300                    gorrvlen: dw 3              ; R right vertical length
+   134 000000DA 4200                    gordiagcol: dw 66           ; R diagonal column
+   135 000000DC 0C00                    gordiagrow: dw 12           ; R diagonal row
+   136 000000DE 0400                    gordiaglen: dw 4            ; R diagonal length
+   137 000000E0 9B                      gorcolor: db 0x9B           ; R color (Black on Cyan)
+   138                                  
+   139                                  ; --- VOLUME BUTTON ---
+   140 000000E1 0200                    govolbcol: dw 2             ; Volume button speaker base column
+   141 000000E3 1700                    govolbrow: dw 23            ; Volume button speaker base row
+   142 000000E5 0200                    govolblen: dw 2             ; Volume button speaker base length
+   143 000000E7 0400                    govoltcol: dw 4             ; Volume button triangle column
+   144 000000E9 1700                    govoltrow: dw 23            ; Volume button triangle middle row
+   145 000000EB 1600                    govolttoprow: dw 22         ; Volume button triangle top row
+   146 000000ED 1800                    govoltbotrow: dw 24         ; Volume button triangle bottom row
+   147 000000EF 20                      govolspeakerchar: db 0x20   ; Volume speaker character (Space)
+   148 000000F0 FF                      govolspeakercolor: db 0xFF  ; Volume speaker color (White on Cyan)
+   149 000000F1 0500                    govolw1col: dw 5            ; wave 1
+   150 000000F3 1700                    govolw1row: dw 23           ; wave 1
+   151 000000F5 0100                    govolw1len: dw 1            ; wave 1
+   152 000000F7 0600                    govolw2col: dw 6            ; wave 2
+   153 000000F9 1600                    govolw2row: dw 22           ; wave 2
+   154 000000FB 0300                    govolw2len: dw 3            ; wave 2
+   155 000000FD 0700                    govolw3col: dw 7            ; wave 3
+   156 000000FF 1600                    govolw3row: dw 22           ; wave 3
+   157 00000101 0300                    govolw3len: dw 3            ; wave 3
+   158 00000103 7C                      govolwavechar: db 0x7C      ; Volume wave character ('|')
+   159 00000104 B0                      govolwavecolor: db 0xB0     ; Volume wave color (Black on Cyan)
+   160                                  
+   161                                  ;subroutines
+   162                                  ;-------- DRAW CLOUD -----
+   163                                  godraw_clouds:
+   164 00000105 50                          push ax
+   165 00000106 53                          push bx
+   166 00000107 51                          push cx
+   167                                      
+   168                                    
+   169 00000108 8A1E[0900]                  mov bl, [gocloudchar]
+   170 0000010C 8A3E[0A00]                  mov bh, [gocloudcolor]
+   171                                      
+   172                                      ;            CLOUD 1 
+   173                                     ; Row 1 , top
+   174 00000110 A1[0B00]                    mov ax, [gocloud1col]
+   175 00000113 83C004                      add ax, 4           
+   176 00000116 50                          push ax
+   177 00000117 A1[0D00]                    mov ax, [gocloud1row]
+   178 0000011A 50                          push ax
+   179 0000011B E85501                      call goposition
+   180 0000011E 89D8                        mov ax, bx
+   181 00000120 B90600                      mov cx, 6        
+   182 00000123 E8A101                      call goprint
+   183                                      
+   184                                      ; Row 2 , upper middle 
+   185 00000126 A1[0B00]                    mov ax, [gocloud1col]
+   186 00000129 83C002                      add ax, 2          
+   187 0000012C 50                          push ax
+   188 0000012D A1[0D00]                    mov ax, [gocloud1row]
+   189 00000130 83C001                      add ax, 1           ; Row + 1
+   190 00000133 50                          push ax
+   191 00000134 E83C01                      call goposition
+   192 00000137 89D8                        mov ax, bx
+   193 00000139 B90A00                      mov cx, 10          ;Length 10
+   194 0000013C E88801                      call goprint
+   195                                      
+   196                                      ; Row 3 (middle )
+   197 0000013F A1[0B00]                    mov ax, [gocloud1col] 
+   198 00000142 50                          push ax              
+   199 00000143 A1[0D00]                    mov ax, [gocloud1row]
+   200 00000146 83C002                      add ax, 2        
+   201 00000149 50                          push ax
+   202 0000014A E82601                      call goposition
+   203 0000014D 89D8                        mov ax, bx
+   204 0000014F B90E00                      mov cx, 14        
+   205 00000152 E87201                      call goprint
+   206                                      
+   207                                      ; Row 4 
+   208 00000155 A1[0B00]                    mov ax, [gocloud1col]
+   209 00000158 83C003                      add ax, 3        
+   210 0000015B 50                          push ax
+   211 0000015C A1[0D00]                    mov ax, [gocloud1row]
+   212 0000015F 83C003                      add ax, 3         
+   213 00000162 50                          push ax
+   214 00000163 E80D01                      call goposition
+   215 00000166 89D8                        mov ax, bx
+   216 00000168 B90800                      mov cx, 8           
+   217 0000016B E85901                      call goprint
+   218                                      
+   219                                      ;CLOUD 2
+   220 0000016E A1[0F00]                    mov ax, [gocloud2col]
+   221 00000171 83C005                      add ax, 5
+   222 00000174 50                          push ax
+   223 00000175 A1[1100]                    mov ax, [gocloud2row]
+   224 00000178 50                          push ax
+   225 00000179 E8F700                      call goposition
+   226 0000017C 89D8                        mov ax, bx
+   227 0000017E B90700                      mov cx, 7
+   228 00000181 E84301                      call goprint
+   229                                      
+   230                                      ; Row 2
+   231 00000184 A1[0F00]                    mov ax, [gocloud2col]
+   232 00000187 83C002                      add ax, 2
+   233 0000018A 50                          push ax
+   234 0000018B A1[1100]                    mov ax, [gocloud2row]
+   235 0000018E 83C001                      add ax, 1
+   236 00000191 50                          push ax
+   237 00000192 E8DE00                      call goposition
+   238 00000195 89D8                        mov ax, bx
+   239 00000197 B90D00                      mov cx, 13
+   240 0000019A E82A01                      call goprint
+   241                                      
+   242                                      ; Row 3
+   243 0000019D A1[0F00]                    mov ax, [gocloud2col]
+   244 000001A0 50                          push ax
+   245 000001A1 A1[1100]                    mov ax, [gocloud2row]
+   246 000001A4 83C002                      add ax, 2
+   247 000001A7 50                          push ax
+   248 000001A8 E8C800                      call goposition
+   249 000001AB 89D8                        mov ax, bx
+   250 000001AD B91100                      mov cx, 17
+   251 000001B0 E81401                      call goprint
+   252                                      
+   253                                      ; Row 4
+   254 000001B3 A1[0F00]                    mov ax, [gocloud2col]
+   255 000001B6 83C004                      add ax, 4
+   256 000001B9 50                          push ax
+   257 000001BA A1[1100]                    mov ax, [gocloud2row]
+   258 000001BD 83C003                      add ax, 3
+   259 000001C0 50                          push ax
+   260 000001C1 E8AF00                      call goposition
+   261 000001C4 89D8                        mov ax, bx
+   262 000001C6 B90900                      mov cx, 9
+   263 000001C9 E8FB00                      call goprint
+   264                                      
+   265                                      ; CLOUD 3
+   266                                      ; Row 1
+   267 000001CC A1[1300]                    mov ax, [gocloud3col]
+   268 000001CF 83C002                      add ax, 2
+   269 000001D2 50                          push ax
+   270 000001D3 A1[1500]                    mov ax, [gocloud3row]
+   271 000001D6 50                          push ax
+   272 000001D7 E89900                      call goposition
+   273 000001DA 89D8                        mov ax, bx
+   274 000001DC B90300                      mov cx, 3
+   275 000001DF E8E500                      call goprint
+   276                                      
+   277                                      ; Row 2
+   278 000001E2 A1[1300]                    mov ax, [gocloud3col]
+   279 000001E5 50                          push ax
+   280 000001E6 A1[1500]                    mov ax, [gocloud3row]
+   281 000001E9 83C001                      add ax, 1
+   282 000001EC 50                          push ax
+   283 000001ED E88300                      call goposition
+   284 000001F0 89D8                        mov ax, bx
+   285 000001F2 B90700                      mov cx, 7
+   286 000001F5 E8CF00                      call goprint
+   287                                      
+   288                                      ; Row 3
+   289 000001F8 A1[1300]                    mov ax, [gocloud3col]
+   290 000001FB 83C001                      add ax, 1
+   291 000001FE 50                          push ax
+   292 000001FF A1[1500]                    mov ax, [gocloud3row]
+   293 00000202 83C002                      add ax, 2
+   294 00000205 50                          push ax
+   295 00000206 E86A00                      call goposition
+   296 00000209 89D8                        mov ax, bx
+   297 0000020B B90500                      mov cx, 5
+   298 0000020E E8B600                      call goprint
+   299                                      
+   300                                      ; CLOUD 4
+   301                                      ; Row 1
+   302 00000211 A1[1700]                    mov ax, [gocloud4col]
+   303 00000214 83C002                      add ax, 2
+   304 00000217 50                          push ax
+   305 00000218 A1[1900]                    mov ax, [gocloud4row]
+   306 0000021B 50                          push ax
+   307 0000021C E85400                      call goposition
+   308 0000021F 89D8                        mov ax, bx
+   309 00000221 B90500                      mov cx, 5
+   310 00000224 E8A000                      call goprint
+   311                                      
+   312                                      ; Row 2
+   313 00000227 A1[1700]                    mov ax, [gocloud4col]
+   314 0000022A 50                          push ax
+   315 0000022B A1[1900]                    mov ax, [gocloud4row]
+   316 0000022E 83C001                      add ax, 1
+   317 00000231 50                          push ax
+   318 00000232 E83E00                      call goposition
+   319 00000235 89D8                        mov ax, bx
+   320 00000237 B90900                      mov cx, 9
+   321 0000023A E88A00                      call goprint
+   322                                      
+   323                                      ; Row 3
+   324 0000023D A1[1700]                    mov ax, [gocloud4col]
+   325 00000240 83C002                      add ax, 2
+   326 00000243 50                          push ax
+   327 00000244 A1[1900]                    mov ax, [gocloud4row]
+   328 00000247 83C002                      add ax, 2
+   329 0000024A 50                          push ax
+   330 0000024B E82500                      call goposition
+   331 0000024E 89D8                        mov ax, bx
+   332 00000250 B90500                      mov cx, 5
+   333 00000253 E87100                      call goprint
+   334                                      
+   335 00000256 59                          pop cx
+   336 00000257 5B                          pop bx
+   337 00000258 58                          pop ax
+   338 00000259 C3                          ret
+   339                                  
+   340                                  ;---------- CLEAR SCREEN ----------
+   341                                  goclscr:
+   342 0000025A B800B8                      mov ax, 0xb800
+   343 0000025D 8EC0                        mov es, ax
+   344 0000025F BF0000                      mov di, 0
+   345 00000262 B020                        mov al, ' '
+   346 00000264 B407                        mov ah, 0x07
+   347                                  goclearing:
+   348 00000266 268905                      mov word [es:di], ax
+   349 00000269 83C702                      add di, 2
+   350 0000026C 81FFA00F                    cmp di, 4000
+   351 00000270 75F4                        jne goclearing
+   352 00000272 C3                          ret
+   353                                      
+   354                                  ;---------- POSITION ----------
+   355                                  goposition:
+   356 00000273 55                          push bp
+   357 00000274 89E5                        mov bp, sp
+   358 00000276 50                          push ax
+   359                                      
+   360 00000277 A1[0100]                    mov ax, [govideomembase]
+   361 0000027A 8EC0                        mov es, ax              
+   362 0000027C A0[0300]                    mov al, [goscreencols]
+   363 0000027F F66604                      mul byte [bp+4]
+   364 00000282 034606                      add ax, [bp+6]       
+   365 00000285 D1E0                        shl ax, 1             
+   366 00000287 89C6                        mov si, ax    
+   367                                      
+   368 00000289 58                          pop ax
+   369 0000028A 5D                          pop bp
+   370 0000028B C20400                      ret 4
+   371                                  
+   372                                  
+   373                                  goprinttext:
+   374 0000028E 55                          push bp
+   375 0000028F 89E5                        mov bp, sp
+   376 00000291 06                          push es
+   377 00000292 50                          push ax
+   378 00000293 51                          push cx
+   379 00000294 57                          push di
+   380 00000295 56                          push si
+   381                                  
+   382 00000296 A1[0100]                    mov ax, [govideomembase]
+   383 00000299 8EC0                        mov es, ax
+   384 0000029B 8B7E08                      mov di, [bp+8] 
+   385 0000029E 8B7606                      mov si, [bp+6]
+   386 000002A1 8B4E04                      mov cx, [bp+4]
+   387 000002A4 8A26[0800]                  mov ah, [gobuttoncolor]
+   388                                  
+   389                                  gonextchar:
+   390 000002A8 8A04                        mov al, [si]
+   391 000002AA 268905                      mov [es:di], ax
+   392 000002AD 83C702                      add di, 2
+   393 000002B0 46                          inc si
+   394 000002B1 E2F5                        loop gonextchar
+   395                                  
+   396 000002B3 5E                          pop si
+   397 000002B4 5F                          pop di
+   398 000002B5 59                          pop cx
+   399 000002B6 58                          pop ax
+   400 000002B7 07                          pop es
+   401 000002B8 5D                          pop bp
+   402 000002B9 C20400                      ret 4
+   403                                  
+   404                                  govolline:
+   405 000002BC 51                          push cx
+   406                                  govollineprint:
+   407 000002BD 268905                      mov [es:di], ax
+   408 000002C0 83C702                      add di,2
+   409 000002C3 E2F8                        loop govollineprint
+   410 000002C5 59                          pop cx
+   411 000002C6 C3                          ret
+   412                                  
+   413                                  goprint:
+   414 000002C7 55                          push bp
+   415 000002C8 89E5                        mov bp,sp
+   416 000002CA 50                          push ax
+   417 000002CB 57                          push di
+   418 000002CC 06                          push es
+   419 000002CD 89F7                        mov di,si
+   420 000002CF E8EAFF                      call govolline 
+   421 000002D2 07                          pop es
+   422 000002D3 5F                          pop di
+   423 000002D4 58                          pop ax
+   424 000002D5 5D                          pop bp
+   425 000002D6 C3                          ret
+   426                                  
+   427                                  gofillbackground:
+   428 000002D7 A1[0100]                    mov ax, [govideomembase]
+   429 000002DA 8EC0                        mov es, ax
+   430 000002DC BF0000                      mov di, 0           
+   431 000002DF 8B0E[0400]                  mov cx, [goscreensize]
+   432 000002E3 A0[0600]                    mov al, [gospacechar]       
+   433 000002E6 8A26[0000]                  mov ah, [gobgcolorbyte]
+   434                                  gofillloop:
+   435 000002EA 268905                      mov [es:di], ax
+   436 000002ED 83C702                      add di, 2   
+   437 000002F0 E2F8                        loop gofillloop
+   438 000002F2 C3                          ret 
+   439                                  
+   440                                  gohorizontal:
+   441 000002F3 51                          push cx 
+   442                                  gohori:
+   443 000002F4 268905                      mov [es:di], ax
+   444 000002F7 83C702                      add di,2
+   445 000002FA E2F8                        loop gohori
+   446 000002FC 59                          pop cx
+   447 000002FD C3                          ret
+   448                                  
+   449                                  goprinthorizontal:
+   450 000002FE 55                          push bp
+   451 000002FF 89E5                        mov bp,sp
+   452 00000301 50                          push ax
+   453 00000302 57                          push di
+   454 00000303 06                          push es
+   455 00000304 89F7                        mov di,si
+   456 00000306 E8EAFF                      call gohorizontal 
+   457 00000309 07                          pop es
+   458 0000030A 5F                          pop di
+   459 0000030B 58                          pop ax
+   460 0000030C 5D                          pop bp
+   461 0000030D C3                          ret
+   462                                  
+   463                                  govertical:
+   464 0000030E 51                          push cx 
+   465                                  govert:
+   466 0000030F 268905                      mov [es:di], ax
+   467 00000312 81C7A000                    add di,160
+   468 00000316 E2F7                        loop govert
+   469 00000318 59                          pop cx
+   470 00000319 C3                          ret
+   471                                  
+   472                                  goprintvertical:
+   473 0000031A 55                          push bp
+   474 0000031B 89E5                        mov bp,sp
+   475 0000031D 50                          push ax
+   476 0000031E 57                          push di
+   477 0000031F 06                          push es
+   478 00000320 89F7                        mov di,si
+   479 00000322 E8E9FF                      call govertical 
+   480 00000325 07                          pop es
+   481 00000326 5F                          pop di
+   482 00000327 58                          pop ax
+   483 00000328 5D                          pop bp
+   484 00000329 C3                          ret
+   485                                  
+   486                                  godiagonal1:
+   487 0000032A 51                          push cx 
+   488                                  godiag1:
+   489 0000032B 268905                      mov [es:di], ax
+   490 0000032E 81C7A200                    add di,162
+   491 00000332 E2F7                        loop godiag1
+   492 00000334 59                          pop cx
+   493 00000335 C3                          ret
+   494                                  
+   495                                  goprintdiagonal1:
+   496 00000336 55                          push bp
+   497 00000337 89E5                        mov bp,sp
+   498 00000339 50                          push ax
+   499 0000033A 57                          push di
+   500 0000033B 06                          push es
+   501 0000033C 89F7                        mov di,si
+   502 0000033E E8E9FF                      call godiagonal1 
+   503 00000341 07                          pop es
+   504 00000342 5F                          pop di
+   505 00000343 58                          pop ax
+   506 00000344 5D                          pop bp
+   507 00000345 C3                          ret
+   508                                  
+   509                                  
+   510                                  godiagonal2:
+   511 00000346 51                          push cx 
+   512                                  godiag2:
+   513 00000347 268905                      mov [es:di], ax
+   514 0000034A 81C79E00                    add di,158
+   515 0000034E E2F7                        loop godiag2
+   516 00000350 59                          pop cx
+   517 00000351 C3                          ret
+   518                                  
+   519                                  goprintdiagonal2:
+   520 00000352 55                          push bp
+   521 00000353 89E5                        mov bp,sp
+   522 00000355 50                          push ax
+   523 00000356 57                          push di
+   524 00000357 06                          push es
+   525 00000358 89F7                        mov di,si
+   526 0000035A E8E9FF                      call godiagonal2 
+   527 0000035D 07                          pop es
+   528 0000035E 5F                          pop di
+   529 0000035F 58                          pop ax
+   530 00000360 5D                          pop bp
+   531 00000361 C3                          ret
+   532                                  ; --- TEXT: FINAL SCORE: ---
+   533 00000362 A1[6A00]                    mov ax, [gotext3col]
+   534 00000365 50                          push ax
+   535 00000366 A1[6800]                    mov ax, [gotext3row]
+   536 00000369 50                          push ax
+   537 0000036A E806FF                      call goposition
+   538                                      
+   539 0000036D 56                          push si
+   540 0000036E B8[5900]                    mov ax, gotext3
+   541 00000371 50                          push ax
+   542 00000372 FF36[6600]                  push word[gotext3length]
+   543 00000376 E815FF                      call goprinttext
+   544                                  
+   545                                      ; ===============================
+   546                                      ; PRINT THE ACTUAL SCORE NUMBER
+   547                                      ; ===============================
+   548 00000379 50                          push ax
+   549 0000037A 53                          push bx
+   550 0000037B 51                          push cx
+   551 0000037C 52                          push dx
+   552 0000037D 57                          push di
+   553 0000037E 06                          push es
+   554                                      
+   555 0000037F A1[6A00]                    mov ax, [gotext3col]
+   556 00000382 83C00D                      add ax, 13
+   557 00000385 50                          push ax
+   558 00000386 A1[6800]                    mov ax, [gotext3row]
+   559 00000389 50                          push ax
+   560 0000038A E8E6FE                      call goposition
+   561                                      
+   562 0000038D A1[0100]                    mov ax, [govideomembase]
+   563 00000390 8EC0                        mov es, ax
+   564 00000392 89F7                        mov di, si
+   565                                      
+   566 00000394 A1[0000]                    mov ax, [gcurrent_score]    ; THIS NOW REFERENCES THE EXTERNAL VARIABLE
+   566          ******************       error: binary output format does not support external references
+   567 00000397 BB0A00                      mov bx, 10
+   568 0000039A B90000                      mov cx, 0
+   569                                      
+   570 0000039D 83F800                      cmp ax, 0
+   571 000003A0 7509                        jne go_convert
+   572                                      
+   573 000003A2 B030                        mov al, '0'
+   574 000003A4 B4B0                        mov ah, 0xB0
+   575 000003A6 268905                      mov [es:di], ax
+   576 000003A9 EB19                        jmp go_done_score
+   577                                      
+   578                                  go_convert:
+   579 000003AB 31D2                        xor dx, dx
+   580 000003AD F7F3                        div bx
+   581 000003AF 52                          push dx
+   582 000003B0 41                          inc cx
+   583 000003B1 83F800                      cmp ax, 0
+   584 000003B4 75F5                        jne go_convert
+   585                                      
+   586                                  go_print_score:
+   587 000003B6 5A                          pop dx
+   588 000003B7 80C230                      add dl, 0x30
+   589 000003BA B6B0                        mov dh, 0xB0
+   590 000003BC 268915                      mov [es:di], dx
+   591 000003BF 83C702                      add di, 2
+   592 000003C2 E2F2                        loop go_print_score
+   593                                      
+   594                                  go_done_score:
+   595 000003C4 07                          pop es
+   596 000003C5 5F                          pop di
+   597 000003C6 5A                          pop dx
+   598 000003C7 59                          pop cx
+   599 000003C8 5B                          pop bx
+   600 000003C9 58                          pop ax
+   601                                  
+   602                                      ; --- VOLUME BUTTON ---
+   603                                      ; (continues...)
+   604                                  
+   605                                      ; --- VOLUME BUTTON ---
+   606                                      ; (rest of your code continues here...)
+   607                                  ; =================================================
+   608                                  ; DRAW SCREEN
+   609                                  ; =================================================
+   610                                  
+   611                                  draw_gameover_screen:
+   612                                      ; Disable blinking
+   613 000003CA B80310                      mov ax, 1003h
+   614 000003CD 8A1E[0700]                  mov bl, [gocursoroff]
+   615 000003D1 CD10                        int 10h
+   616 000003D3 E884FE                      call goclscr
+   617 000003D6 E8FEFE                      call gofillbackground     
+   618 000003D9 E829FD                      call godraw_clouds
+   619                                      ; --- TEXT: BETTER LUCK NEXT TIME! ---
+   620 000003DC A1[3500]                    mov ax, [gotextcol]
+   621 000003DF 50                          push ax
+   622 000003E0 A1[3300]                    mov ax, [gotextrow]
+   623 000003E3 50                          push ax
+   624 000003E4 E88CFE                      call goposition
+   625                                      
+   626 000003E7 56                          push si
+   627 000003E8 B8[1B00]                    mov ax, gotext
+   628 000003EB 50                          push ax
+   629 000003EC FF36[3100]                  push word[gotextlength]
+   630 000003F0 E89BFE                      call goprinttext
+   631                                  
+   632                                      
+   633                                      ; Load G color into BX
+   634 000003F3 8A1E[0600]                  mov bl, [gospacechar]
+   635 000003F7 8A3E[8300]                  mov bh, [gogcolor]
+   636                                      
+   637                                      ; --- LETTER G ---
+   638                                      ; G1 - Top horizontal
+   639 000003FB A1[6D00]                    mov ax, [gogcol]
+   640 000003FE 50                          push ax
+   641 000003FF A1[6F00]                    mov ax, [gogrow]
+   642 00000402 50                          push ax
+   643 00000403 E86DFE                      call goposition
+   644 00000406 89D8                        mov ax, bx
+   645 00000408 8B0E[7100]                  mov cx, [gogh1len]
+   646 0000040C E8EFFE                      call goprinthorizontal
+   647                                      
+   648                                      ; G2 - Left vertical
+   649 0000040F A1[6D00]                    mov ax, [gogcol]
+   650 00000412 50                          push ax
+   651 00000413 A1[6F00]                    mov ax, [gogrow]
+   652 00000416 50                          push ax
+   653 00000417 E859FE                      call goposition
+   654 0000041A 89D8                        mov ax, bx
+   655 0000041C 8B0E[7300]                  mov cx, [gogv1len]
+   656 00000420 E8F7FE                      call goprintvertical
+   657                                      
+   658                                      ; G3 - Bottom horizontal
+   659 00000423 A1[6D00]                    mov ax, [gogcol]
+   660 00000426 50                          push ax
+   661 00000427 A1[7500]                    mov ax, [gogh2row]
+   662 0000042A 50                          push ax
+   663 0000042B E845FE                      call goposition
+   664 0000042E 89D8                        mov ax, bx
+   665 00000430 8B0E[7100]                  mov cx, [gogh1len]
+   666 00000434 E8C7FE                      call goprinthorizontal
+   667                                      
+   668                                      ; G4 - Right vertical
+   669 00000437 A1[7700]                    mov ax, [gogv2col]
+   670 0000043A 50                          push ax
+   671 0000043B A1[7900]                    mov ax, [gogv2row]
+   672 0000043E 50                          push ax
+   673 0000043F E831FE                      call goposition
+   674 00000442 89D8                        mov ax, bx
+   675 00000444 8B0E[7B00]                  mov cx, [gogv2len]
+   676 00000448 E8CFFE                      call goprintvertical
+   677                                      
+   678                                      ; G5 - Middle horizontal
+   679 0000044B A1[7D00]                    mov ax, [gogh3col]
+   680 0000044E 50                          push ax
+   681 0000044F A1[7F00]                    mov ax, [gogh3row]
+   682 00000452 50                          push ax
+   683 00000453 E81DFE                      call goposition
+   684 00000456 89D8                        mov ax, bx
+   685 00000458 8B0E[8100]                  mov cx, [gogh3len]
+   686 0000045C E89FFE                      call goprinthorizontal
+   687                                      
+   688                                      ; Load A color into BX
+   689 0000045F 8A1E[0600]                  mov bl, [gospacechar]
+   690 00000463 8A3E[9000]                  mov bh, [goacolor]
+   691                                      
+   692                                      ; --- LETTER A ---
+   693                                      ; A1 - Left diagonal
+   694 00000467 A1[8400]                    mov ax, [goacol]
+   695 0000046A 50                          push ax
+   696 0000046B A1[8600]                    mov ax, [goarow]
+   697 0000046E 50                          push ax
+   698 0000046F E801FE                      call goposition
+   699 00000472 89D8                        mov ax, bx
+   700 00000474 8B0E[8800]                  mov cx, [goadiaglen]
+   701 00000478 E8BBFE                      call goprintdiagonal1
+   702                                      
+   703                                      ; A2 - Right diagonal
+   704 0000047B A1[8400]                    mov ax, [goacol]
+   705 0000047E 50                          push ax
+   706 0000047F A1[8600]                    mov ax, [goarow]
+   707 00000482 50                          push ax
+   708 00000483 E8EDFD                      call goposition
+   709 00000486 89D8                        mov ax, bx
+   710 00000488 8B0E[8800]                  mov cx, [goadiaglen]
+   711 0000048C E8C3FE                      call goprintdiagonal2
+   712                                      
+   713                                      ; A3 - Middle horizontal
+   714 0000048F A1[8A00]                    mov ax, [goah1col]
+   715 00000492 50                          push ax
+   716 00000493 A1[8C00]                    mov ax, [goah1row]
+   717 00000496 50                          push ax
+   718 00000497 E8D9FD                      call goposition
+   719 0000049A 89D8                        mov ax, bx
+   720 0000049C 8B0E[8E00]                  mov cx, [goah1len]
+   721 000004A0 E85BFE                      call goprinthorizontal
+   722                                      
+   723                                      ; Load M color into BX
+   724 000004A3 8A1E[0600]                  mov bl, [gospacechar]
+   725 000004A7 8A3E[9B00]                  mov bh, [gomcolor]
+   726                                      
+   727                                      ; --- LETTER M ---
+   728                                      ; M1 - Left vertical
+   729 000004AB A1[9100]                    mov ax, [gomcol]
+   730 000004AE 50                          push ax
+   731 000004AF A1[9300]                    mov ax, [gomrow]
+   732 000004B2 50                          push ax
+   733 000004B3 E8BDFD                      call goposition
+   734 000004B6 89D8                        mov ax, bx
+   735 000004B8 8B0E[9500]                  mov cx, [gomvlen]
+   736 000004BC E85BFE                      call goprintvertical
+   737                                      
+   738                                      ; M2 - Right vertical
+   739 000004BF A1[9700]                    mov ax, [gomrvcol]
+   740 000004C2 50                          push ax
+   741 000004C3 A1[9300]                    mov ax, [gomrow]
+   742 000004C6 50                          push ax
+   743 000004C7 E8A9FD                      call goposition
+   744 000004CA 89D8                        mov ax, bx
+   745 000004CC 8B0E[9500]                  mov cx, [gomvlen]
+   746 000004D0 E847FE                      call goprintvertical
+   747                                      
+   748                                      ; M3 - Left diagonal
+   749 000004D3 A1[9100]                    mov ax, [gomcol]
+   750 000004D6 50                          push ax
+   751 000004D7 A1[9300]                    mov ax, [gomrow]
+   752 000004DA 50                          push ax
+   753 000004DB E895FD                      call goposition
+   754 000004DE 89D8                        mov ax, bx
+   755 000004E0 8B0E[9900]                  mov cx, [gomdiaglen]
+   756 000004E4 E84FFE                      call goprintdiagonal1
+   757                                      
+   758                                      ; M4 - Right diagonal
+   759 000004E7 A1[9700]                    mov ax, [gomrvcol]
+   760 000004EA 50                          push ax
+   761 000004EB A1[9300]                    mov ax, [gomrow]
+   762 000004EE 50                          push ax
+   763 000004EF E881FD                      call goposition
+   764 000004F2 89D8                        mov ax, bx
+   765 000004F4 8B0E[9900]                  mov cx, [gomdiaglen]
+   766 000004F8 E857FE                      call goprintdiagonal2
+   767                                      
+   768                                      ; Load E1 color into BX
+   769 000004FB 8A1E[0600]                  mov bl, [gospacechar]
+   770 000004FF 8A3E[A800]                  mov bh, [goe1color]
+   771                                      
+   772                                      ; --- LETTER E1 ---
+   773                                      ; E1 - Left vertical
+   774 00000503 A1[9C00]                    mov ax, [goe1col]
+   775 00000506 50                          push ax
+   776 00000507 A1[9E00]                    mov ax, [goe1row]
+   777 0000050A 50                          push ax
+   778 0000050B E865FD                      call goposition
+   779 0000050E 89D8                        mov ax, bx
+   780 00000510 8B0E[A000]                  mov cx, [goe1vlen]
+   781 00000514 E803FE                      call goprintvertical
+   782                                      
+   783                                      ; E2 - Top horizontal
+   784 00000517 A1[9C00]                    mov ax, [goe1col]
+   785 0000051A 50                          push ax
+   786 0000051B A1[9E00]                    mov ax, [goe1row]
+   787 0000051E 50                          push ax
+   788 0000051F E851FD                      call goposition
+   789 00000522 89D8                        mov ax, bx
+   790 00000524 8B0E[A200]                  mov cx, [goe1h1len]
+   791 00000528 E8D3FD                      call goprinthorizontal
+   792                                      
+   793                                      ; E3 - Middle horizontal
+   794 0000052B A1[9C00]                    mov ax, [goe1col]
+   795 0000052E 50                          push ax
+   796 0000052F A1[A400]                    mov ax, [goe1h2row]
+   797 00000532 50                          push ax
+   798 00000533 E83DFD                      call goposition
+   799 00000536 89D8                        mov ax, bx
+   800 00000538 8B0E[A200]                  mov cx, [goe1h1len]
+   801 0000053C E8BFFD                      call goprinthorizontal
+   802                                      
+   803                                      ; E4 - Bottom horizontal
+   804 0000053F A1[9C00]                    mov ax, [goe1col]
+   805 00000542 50                          push ax
+   806 00000543 A1[A600]                    mov ax, [goe1h3row]
+   807 00000546 50                          push ax
+   808 00000547 E829FD                      call goposition
+   809 0000054A 89D8                        mov ax, bx
+   810 0000054C 8B0E[A200]                  mov cx, [goe1h1len]
+   811 00000550 E8ABFD                      call goprinthorizontal
+   812                                      
+   813                                      ; Load O color into BX
+   814 00000553 8A1E[0600]                  mov bl, [gospacechar]
+   815 00000557 8A3E[B500]                  mov bh, [gocolor]
+   816                                  
+   817                                      
+   818                                      ; --- LETTER O ---
+   819                                      ; O1 - Top horizontal
+   820 0000055B A1[A900]                    mov ax, [gocol]
+   821 0000055E 50                          push ax
+   822 0000055F A1[AB00]                    mov ax, [goorow]
+   823 00000562 50                          push ax
+   824 00000563 E80DFD                      call goposition
+   825 00000566 89D8                        mov ax, bx
+   826 00000568 8B0E[AD00]                  mov cx, [gooh1len]
+   827 0000056C E88FFD                      call goprinthorizontal
+   828                                      
+   829                                      ; O2 - Left vertical
+   830 0000056F A1[A900]                    mov ax, [gocol]
+   831 00000572 50                          push ax
+   832 00000573 A1[AB00]                    mov ax, [goorow]
+   833 00000576 50                          push ax
+   834 00000577 E8F9FC                      call goposition
+   835 0000057A 89D8                        mov ax, bx
+   836 0000057C 8B0E[AF00]                  mov cx, [goov1len]
+   837 00000580 E897FD                      call goprintvertical
+   838                                      
+   839                                      ; O3 - Bottom horizontal
+   840 00000583 A1[A900]                    mov ax, [gocol]
+   841 00000586 50                          push ax
+   842 00000587 A1[B100]                    mov ax, [gooh2row]
+   843 0000058A 50                          push ax
+   844 0000058B E8E5FC                      call goposition
+   845 0000058E 89D8                        mov ax, bx
+   846 00000590 8B0E[AD00]                  mov cx, [gooh1len]
+   847 00000594 E867FD                      call goprinthorizontal
+   848                                      
+   849                                      ; O4 - Right vertical
+   850 00000597 A1[B300]                    mov ax, [goorvcol]
+   851 0000059A 50                          push ax
+   852 0000059B A1[AB00]                    mov ax, [goorow]
+   853 0000059E 50                          push ax
+   854 0000059F E8D1FC                      call goposition
+   855 000005A2 89D8                        mov ax, bx
+   856 000005A4 8B0E[AF00]                  mov cx, [goov1len]
+   857 000005A8 E86FFD                      call goprintvertical
+   858                                      
+   859                                      ; Load V color into BX
+   860 000005AB 8A1E[0600]                  mov bl, [gospacechar]
+   861 000005AF 8A3E[BE00]                  mov bh, [govcolor]
+   862                                      
+   863                                      ; --- LETTER V ---
+   864                                      ; V1 - Left diagonal
+   865 000005B3 A1[B600]                    mov ax, [govcol]
+   866 000005B6 50                          push ax
+   867 000005B7 A1[B800]                    mov ax, [govrow]
+   868 000005BA 50                          push ax
+   869 000005BB E8B5FC                      call goposition
+   870 000005BE 89D8                        mov ax, bx
+   871 000005C0 8B0E[BA00]                  mov cx, [govdiaglen]
+   872 000005C4 E86FFD                      call goprintdiagonal1
+   873                                      
+   874                                      ; V2 - Right diagonal
+   875 000005C7 A1[BC00]                    mov ax, [govrdiagcol]
+   876 000005CA 50                          push ax
+   877 000005CB A1[B800]                    mov ax, [govrow]
+   878 000005CE 50                          push ax
+   879 000005CF E8A1FC                      call goposition
+   880 000005D2 89D8                        mov ax, bx
+   881 000005D4 8B0E[BA00]                  mov cx, [govdiaglen]
+   882 000005D8 E877FD                      call goprintdiagonal2
+   883                                      
+   884                                      ; Load E2 color into BX
+   885 000005DB 8A1E[0600]                  mov bl, [gospacechar]
+   886 000005DF 8A3E[CB00]                  mov bh, [goe2color]
+   887                                      
+   888                                      ; --- LETTER E2 ---
+   889                                      ; E1 - Left vertical
+   890 000005E3 A1[BF00]                    mov ax, [goe2col]
+   891 000005E6 50                          push ax
+   892 000005E7 A1[C100]                    mov ax, [goe2row]
+   893 000005EA 50                          push ax
+   894 000005EB E885FC                      call goposition
+   895 000005EE 89D8                        mov ax, bx
+   896 000005F0 8B0E[C300]                  mov cx, [goe2vlen]
+   897 000005F4 E823FD                      call goprintvertical
+   898                                      
+   899                                      ; E2 - Top horizontal
+   900 000005F7 A1[BF00]                    mov ax, [goe2col]
+   901 000005FA 50                          push ax
+   902 000005FB A1[C100]                    mov ax, [goe2row]
+   903 000005FE 50                          push ax
+   904 000005FF E871FC                      call goposition
+   905 00000602 89D8                        mov ax, bx
+   906 00000604 8B0E[C500]                  mov cx, [goe2h1len]
+   907 00000608 E8F3FC                      call goprinthorizontal
+   908                                      
+   909                                      ; E3 - Middle horizontal
+   910 0000060B A1[BF00]                    mov ax, [goe2col]
+   911 0000060E 50                          push ax
+   912 0000060F A1[C700]                    mov ax, [goe2h2row]
+   913 00000612 50                          push ax
+   914 00000613 E85DFC                      call goposition
+   915 00000616 89D8                        mov ax, bx
+   916 00000618 8B0E[C500]                  mov cx, [goe2h1len]
+   917 0000061C E8DFFC                      call goprinthorizontal
+   918                                      
+   919                                      ; E4 - Bottom horizontal
+   920 0000061F A1[BF00]                    mov ax, [goe2col]
+   921 00000622 50                          push ax
+   922 00000623 A1[C900]                    mov ax, [goe2h3row]
+   923 00000626 50                          push ax
+   924 00000627 E849FC                      call goposition
+   925 0000062A 89D8                        mov ax, bx
+   926 0000062C 8B0E[C500]                  mov cx, [goe2h1len]
+   927 00000630 E8CBFC                      call goprinthorizontal
+   928                                      
+   929                                      ; Load R color into BX
+   930 00000633 8A1E[0600]                  mov bl, [gospacechar]
+   931 00000637 8A3E[E000]                  mov bh, [gorcolor]
+   932                                      
+   933                                      ; --- LETTER R ---
+   934                                      ; R1 - Left vertical
+   935 0000063B A1[CC00]                    mov ax, [gorcol]
+   936 0000063E 50                          push ax
+   937 0000063F A1[CE00]                    mov ax, [gorrow]
+   938 00000642 50                          push ax
+   939 00000643 E82DFC                      call goposition
+   940 00000646 89D8                        mov ax, bx
+   941 00000648 8B0E[D000]                  mov cx, [gorvlen]
+   942 0000064C E8CBFC                      call goprintvertical
+   943                                      
+   944                                      ; R2 - Top horizontal
+   945 0000064F A1[CC00]                    mov ax, [gorcol]
+   946 00000652 50                          push ax
+   947 00000653 A1[CE00]                    mov ax, [gorrow]
+   948 00000656 50                          push ax
+   949 00000657 E819FC                      call goposition
+   950 0000065A 89D8                        mov ax, bx
+   951 0000065C 8B0E[D200]                  mov cx, [gorh1len]
+   952 00000660 E89BFC                      call goprinthorizontal
+   953                                      
+   954                                      ; R3 - Middle horizontal
+   955 00000663 A1[CC00]                    mov ax, [gorcol]
+   956 00000666 50                          push ax
+   957 00000667 A1[D400]                    mov ax, [gorh2row]
+   958 0000066A 50                          push ax
+   959 0000066B E805FC                      call goposition
+   960 0000066E 89D8                        mov ax, bx
+   961 00000670 8B0E[D200]                  mov cx, [gorh1len]
+   962 00000674 E887FC                      call goprinthorizontal
+   963                                      
+   964                                      ; R4 - Right vertical
+   965 00000677 A1[D600]                    mov ax, [gorrvcol]
+   966 0000067A 50                          push ax
+   967 0000067B A1[CE00]                    mov ax, [gorrow]
+   968 0000067E 50                          push ax
+   969 0000067F E8F1FB                      call goposition
+   970 00000682 89D8                        mov ax, bx
+   971 00000684 8B0E[D800]                  mov cx, [gorrvlen]
+   972 00000688 E88FFC                      call goprintvertical
+   973                                      
+   974                                      ; R5 - Diagonal leg
+   975 0000068B A1[DA00]                    mov ax, [gordiagcol]
+   976 0000068E 50                          push ax
+   977 0000068F A1[DC00]                    mov ax, [gordiagrow]
+   978 00000692 50                          push ax
+   979 00000693 E8DDFB                      call goposition
+   980 00000696 89D8                        mov ax, bx
+   981 00000698 8B0E[DE00]                  mov cx, [gordiaglen]
+   982 0000069C E897FC                      call goprintdiagonal1
+   983                                      
+   984                                      ;playagain
+   985 0000069F A1[4900]                    mov ax, [goplaycol]
+   986 000006A2 50                          push ax
+   987 000006A3 A1[4700]                    mov ax, [goplayrow]
+   988 000006A6 50                          push ax
+   989 000006A7 E8C9FB                      call goposition
+   990                                      
+   991 000006AA 56                          push si
+   992 000006AB B8[3700]                    mov ax, goplay
+   993 000006AE 50                          push ax
+   994 000006AF FF36[4500]                  push word[goplaylength]
+   995 000006B3 E8D8FB                      call goprinttext
+   996                                      
+   997                                      ; --- TEXT:exit
+   998 000006B6 A1[5700]                    mov ax, [gotext2col]
+   999 000006B9 50                          push ax
+  1000 000006BA A1[5500]                    mov ax, [gotext2row]
+  1001 000006BD 50                          push ax
+  1002 000006BE E8B2FB                      call goposition
+  1003                                      
+  1004 000006C1 56                          push si
+  1005 000006C2 B8[4B00]                    mov ax, gotext2
+  1006 000006C5 50                          push ax
+  1007 000006C6 FF36[5300]                  push word[gotext2length]
+  1008 000006CA E8C1FB                      call goprinttext
+  1009                                      
+  1010                                      ; --- TEXT: FINAL SCORE: ---
+  1011 000006CD A1[6A00]                    mov ax, [gotext3col]
+  1012 000006D0 50                          push ax
+  1013 000006D1 A1[6800]                    mov ax, [gotext3row]
+  1014 000006D4 50                          push ax
+  1015 000006D5 E89BFB                      call goposition
+  1016                                      
+  1017 000006D8 56                          push si
+  1018 000006D9 B8[5900]                    mov ax, gotext3
+  1019 000006DC 50                          push ax
+  1020 000006DD FF36[6600]                  push word[gotext3length]
+  1021 000006E1 E8AAFB                      call goprinttext
+  1022                                  
+  1023                                      ; ===============================
+  1024                                      ; PRINT THE SCORE NUMBER HERE
+  1025                                      ; ===============================
+  1026 000006E4 A1[6A00]                    mov ax, [gotext3col]
+  1027 000006E7 83C00D                      add ax, 13              ; Move cursor 13 chars to right of "FINAL SCORE: "
+  1028 000006EA 50                          push ax
+  1029 000006EB A1[6800]                    mov ax, [gotext3row]
+  1030 000006EE 50                          push ax
+  1031 000006EF E881FB                      call goposition
+  1032                                      
+  1033 000006F2 89F7                        mov di, si                      ; *** ADD THIS LINE ***
+  1034 000006F4 A1[0000]                    mov ax, [gcurrent_score]  
+  1034          ******************       error: binary output format does not support external references
+  1035                                      call print_score_num    ; Print it
+  1035          ******************       error: symbol `print_score_num' not defined
+  1036                                  
+  1037                                      ; --- VOLUME BUTTON ---
+  1038 000006F7 8A1E[EF00]                  mov bl, [govolspeakerchar]
+  1039 000006FB 8A3E[F000]                  mov bh, [govolspeakercolor]
+  1040                                      
+  1041                                      ; Speaker base
+  1042 000006FF A1[E100]                    mov ax, [govolbcol]
+  1043 00000702 50                          push ax
+  1044 00000703 A1[E300]                    mov ax, [govolbrow]
+  1045 00000706 50                          push ax
+  1046 00000707 E869FB                      call goposition
+  1047 0000070A 89D8                        mov ax, bx
+  1048 0000070C 8B0E[E500]                  mov cx, [govolblen]
+  1049 00000710 E8B4FB                      call goprint
+  1050                                      
+  1051                                      ; Triangle middle
+  1052 00000713 A1[E700]                    mov ax, [govoltcol]
+  1053 00000716 50                          push ax
+  1054 00000717 A1[E900]                    mov ax, [govoltrow]
+  1055 0000071A 50                          push ax
+  1056 0000071B E855FB                      call goposition
+  1057 0000071E 89D8                        mov ax, bx
+  1058 00000720 B90100                      mov cx, 1
+  1059 00000723 E8A1FB                      call goprint
+  1060                                      
+  1061                                      ; Triangle bottom
+  1062 00000726 A1[E700]                    mov ax, [govoltcol]
+  1063 00000729 50                          push ax
+  1064 0000072A A1[ED00]                    mov ax, [govoltbotrow]
+  1065 0000072D 50                          push ax
+  1066 0000072E E842FB                      call goposition
+  1067 00000731 89D8                        mov ax, bx
+  1068 00000733 B90100                      mov cx, 1
+  1069 00000736 E88EFB                      call goprint
+  1070                                      
+  1071                                      ; Triangle top
+  1072 00000739 A1[E700]                    mov ax, [govoltcol]
+  1073 0000073C 50                          push ax
+  1074 0000073D A1[EB00]                    mov ax, [govolttoprow]
+  1075 00000740 50                          push ax
+  1076 00000741 E82FFB                      call goposition
+  1077 00000744 89D8                        mov ax, bx
+  1078 00000746 B90100                      mov cx, 1
+  1079 00000749 E87BFB                      call goprint
+  1080                                      
+  1081                                      ; --- WAVES ---
+  1082 0000074C 8A1E[0301]                  mov bl, [govolwavechar]
+  1083 00000750 8A3E[0401]                  mov bh, [govolwavecolor]
+  1084                                      
+  1085                                      ; Wave 1
+  1086 00000754 A1[F100]                    mov ax, [govolw1col]
+  1087 00000757 50                          push ax 
+  1088 00000758 A1[F300]                    mov ax, [govolw1row]
+  1089 0000075B 50                          push ax 
+  1090 0000075C E814FB                      call goposition 
+  1091 0000075F 89D8                        mov ax, bx
+  1092 00000761 8B0E[F500]                  mov cx, [govolw1len]
+  1093 00000765 E8B2FB                      call goprintvertical
+  1094                                      
+  1095                                      ; Wave 2
+  1096 00000768 A1[F700]                    mov ax, [govolw2col]
+  1097 0000076B 50                          push ax 
+  1098 0000076C A1[F900]                    mov ax, [govolw2row]
+  1099 0000076F 50                          push ax 
+  1100 00000770 E800FB                      call goposition 
+  1101 00000773 89D8                        mov ax, bx
+  1102 00000775 8B0E[FB00]                  mov cx, [govolw2len]
+  1103 00000779 E89EFB                      call goprintvertical
+  1104                                      
+  1105                                      ; Wave 3
+  1106 0000077C A1[FD00]                    mov ax, [govolw3col]
+  1107 0000077F 50                          push ax 
+  1108 00000780 A1[FF00]                    mov ax, [govolw3row]
+  1109 00000783 50                          push ax 
+  1110 00000784 E8ECFA                      call goposition 
+  1111 00000787 89D8                        mov ax, bx
+  1112 00000789 8B0E[0101]                  mov cx, [govolw3len]
+  1113 0000078D E88AFB                      call goprintvertical
+  1114                                  
+  1115                                  
+  1116                                     ; --- KEYBOARD INTERRUPT
+  1117                                   
+  1118                                  goreadkey: ; reading key press 
+  1119 00000790 B400                        mov ah, 0
+  1120 00000792 CD16                        int 16h
+  1121                                      
+  1122 00000794 3C70                        cmp al, 'p'
+  1123 00000796 7411                        je gostart
+  1124 00000798 3C50                        cmp al, 'P'
+  1125 0000079A 740D                        je gostart
+  1126                                  
+  1127 0000079C 3C65                        cmp al, 'e'
+  1128 0000079E 7411                        je goexit
+  1129 000007A0 3C45                        cmp al, 'E'
+  1130 000007A2 740D                        je goexit
+  1131                                  
+  1132 000007A4 EBEA                        jmp goreadkey
+  1133                                  
+  1134                                  gostart:
+  1135 000007A6 C706[0000]0000              mov word [gcurrent_score], 0 ; Reset score before restarting
+  1135          ******************       error: binary output format does not support external references
+  1136                                      jmp start           ; Jump to start label in main file
+  1136          ******************       error: symbol `start' not defined
+  1137                                  
+  1138                                  goexit:
+  1139 000007AC B8004C                      mov ax, 0x4c00
+  1140 000007AF CD21                        int 21h

@@ -1,0 +1,1568 @@
+     1                                  ; gameplay.asm
+     2                                  
+     3                                  ; org 0x100
+     4                                  ; jmp draw_gameplay_screen
+     5                                  
+     6                                  ;DATA
+     7 00000000 BB                      gbgcolorbyte: db 0xBB
+     8 00000001 00B8                    gvideomembase: dw 0xB800
+     9 00000003 50                      gscreencols: db 80
+    10 00000004 A00F                    gscreensize: dw 4000
+    11 00000006 20                      gspacechar: db 0x20
+    12 00000007 00                      gcursoroff: db 0
+    13                                  
+    14                                  ; SPEED CONTROL
+    15 00000008 0500                    gballoonspeed: dw 5
+    16                                  
+    17                                  ;----------  CLOUD-------------
+    18 0000000A 20                      gcloudchar: db 0x20     
+    19 0000000B FF                      gcloudcolor: db 0xFF
+    20                                  
+    21                                  ; Cloud 1
+    22 0000000C 0800                    gcloud1col: dw 8
+    23 0000000E 0700                    gcloud1row: dw 7
+    24                                  
+    25                                  ; Cloud 2
+    26 00000010 3400                    gcloud2col: dw 52
+    27 00000012 0500                    gcloud2row: dw 5
+    28                                  
+    29                                  ; Cloud 3
+    30 00000014 0300                    gcloud3col: dw 3
+    31 00000016 0E00                    gcloud3row: dw 14
+    32                                  
+    33                                  ; Cloud 4
+    34 00000018 3E00                    gcloud4col: dw 62
+    35 0000001A 1100                    gcloud4row: dw 17
+    36                                  
+    37                                  ; Cloud 5
+    38 0000001C 2300                    gcloud5col: dw 35
+    39 0000001E 1400                    gcloud5row: dw 20
+    40                                  
+    41                                  ; Keyboard interrupt data
+    42 00000020 00                      gkeypressed: db 0
+    43                                  
+    44                                  ; RANDOM LETTERS 
+    45 00000021 414243444546474849-     gletters: db 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+    45 0000002A 4A4B4C4D4E4F505152-
+    45 00000033 535455565758595A   
+    46 0000003B 1A00                    gletters_count: dw 26
+    47 0000003D 0000                    grandomcounter: dw 0
+    48                                  
+    49                                  ; --- SCORE AND TIME DATA ---
+    50 0000003F 53434F52453A            gscore: db 'SCORE:'
+    51 00000045 0600                    gscorelength: dw 6
+    52 00000047 0100                    gscorerow: dw 1
+    53 00000049 0100                    gscorecol: dw 1
+    54 0000004B B0                      gscoretextcolor: db 0xB0
+    55 0000004C 0000                    gcurrent_score: dw 0
+    56                                  
+    57 0000004E 54494D453A              gtime: db 'TIME:'
+    58 00000053 0500                    gtimelength: dw 5
+    59 00000055 0300                    gtimerow: dw 3
+    60 00000057 0100                    gtimecol: dw 1
+    61 00000059 B0                      gtimetextcolor: db 0xB0
+    62                                  
+    63                                  ; TIMER VARIABLES
+    64 0000005A 0200                    gtimer_min: dw 2
+    65 0000005C 0000                    gtimer_sec: dw 0
+    66 0000005E 0000                    glast_tick: dw 0
+    67                                  
+    68                                  ; balloon 1
+    69 00000060 0F00                    gb1col: dw 15
+    70 00000062 0900                    gb1row: dw 9
+    71 00000064 0500                    gb1w1len: dw 5
+    72 00000066 0700                    gb1w2len: dw 7
+    73 00000068 0300                    gb1w3len: dw 3
+    74 0000006A 0200                    gb1threadlen: dw 2
+    75 0000006C 20                      gb1char: db 0x20
+    76 0000006D DD                      gb1color: db 0xDD
+    77 0000006E 41                      gb1letterchar: db 0x41
+    78                                  
+    79 0000006F D0                      gb1lettercolor: db 0xD0
+    80 00000070 1100                    gb1lettercol: dw 17
+    81 00000072 0B00                    gb1letterrow: dw 11
+    82 00000074 1100                    gb1threadcol: dw 17
+    83 00000076 0F00                    gb1threadrow: dw 15
+    84                                  
+    85                                  ; balloon 2
+    86 00000078 1C00                    gb2col: dw 28
+    87 0000007A 0200                    gb2row: dw 2
+    88 0000007C 20                      gb2char: db 0x20
+    89 0000007D EE                      gb2color: db 0xEE
+    90                                  
+    91 0000007E E0                      gb2lettercolor: db 0xE0
+    92 0000007F 1E00                    gb2lettercol: dw 30
+    93 00000081 0400                    gb2letterrow: dw 4
+    94 00000083 1E00                    gb2threadcol: dw 30
+    95 00000085 0800                    gb2threadrow: dw 8
+    96 00000087 42                      gb2letterchar: db 0x42
+    97                                  
+    98                                  ; balloon 3
+    99 00000088 2B00                    gb3col: dw 43
+   100 0000008A 0C00                    gb3row: dw 12
+   101 0000008C 20                      gb3char: db 0x20
+   102 0000008D AA                      gb3color: db 0xAA
+   103                                  
+   104 0000008E A0                      gb3lettercolor: db 0xA0
+   105 0000008F 2D00                    gb3lettercol: dw 45
+   106 00000091 0E00                    gb3letterrow: dw 14
+   107 00000093 2D00                    gb3threadcol: dw 45
+   108 00000095 1200                    gb3threadrow: dw 18
+   109 00000097 43                      gb3letterchar: db 0x43      
+   110                                  
+   111                                  ; balloon 4
+   112 00000098 3B00                    gb4col: dw 59
+   113 0000009A 0600                    gb4row: dw 6
+   114 0000009C 20                      gb4char: db 0x20
+   115 0000009D 99                      gb4color: db 0x99
+   116                                  
+   117 0000009E 90                      gb4lettercolor: db 0x90
+   118 0000009F 3D00                    gb4lettercol: dw 61
+   119 000000A1 0800                    gb4letterrow: dw 8
+   120 000000A3 3D00                    gb4threadcol: dw 61
+   121 000000A5 0C00                    gb4threadrow: dw 12
+   122 000000A7 44                      gb4letterchar: db 0x44
+   123                                  
+   124                                  ; VOLUME
+   125 000000A8 0100                    gvolbcol: dw 1
+   126 000000AA 1700                    gvolbrow: dw 23
+   127 000000AC 0200                    gvolblen: dw 2
+   128 000000AE 0300                    gvoltcol: dw 3
+   129 000000B0 1700                    gvoltrow: dw 23
+   130 000000B2 1600                    gvolttoprow: dw 22
+   131 000000B4 1800                    gvoltbotrow: dw 24
+   132 000000B6 20                      gvolspeakerchar: db 0x20
+   133 000000B7 FB                      gvolspeakercolor: db 0xFB
+   134 000000B8 0400                    gvolw1col: dw 4
+   135 000000BA 1700                    gvolw1row: dw 23
+   136 000000BC 0100                    gvolw1len: dw 1
+   137 000000BE 0500                    gvolw2col: dw 5
+   138 000000C0 1600                    gvolw2row: dw 22
+   139 000000C2 0300                    gvolw2len: dw 3
+   140 000000C4 0600                    gvolw3col: dw 6
+   141 000000C6 1600                    gvolw3row: dw 22
+   142 000000C8 0300                    gvolw3len: dw 3
+   143 000000CA 7C                      gvolwavechar: db 0x7C
+   144 000000CB B0                      gvolwavecolor: db 0xB0
+   145                                  
+   146                                  ; thread attributes
+   147 000000CC 7C                      gthreadchar: db 0x7C
+   148 000000CD 77                      gthreadcolor: db 0x77
+   149                                  
+   150                                  ; clearballoons dimensions
+   151 000000CE 0800                    gclearheight: dw 8
+   152 000000D0 0700                    gclearwidth: dw 7
+   153                                  
+   154                                  ; respawn settings
+   155 000000D2 1900                    grespawnrow: dw 25
+   156 000000D4 0300                    gletteroffset: dw 3
+   157 000000D6 0600                    gthreadoffset: dw 6
+   158                                  
+   159                                  ; --- PROCEDURES ---
+   160                                  ; --- POP SOUND PROCEDURE ---
+   161                                  gplay_pop_sound:
+   162 000000D8 50                          push ax
+   163 000000D9 51                          push cx
+   164 000000DA B0B6                        mov al, 0B6h
+   165 000000DC E643                        out 43h, al
+   166 000000DE B88813                      mov ax, 5000
+   167 000000E1 E642                        out 42h, al
+   168 000000E3 88E0                        mov al, ah
+   169 000000E5 E642                        out 42h, al
+   170                                      
+   171 000000E7 E461                        in al, 61h
+   172 000000E9 0C03                        or al, 00000011b
+   173 000000EB E661                        out 61h, al
+   174                                      
+   175 000000ED B9A861                      mov cx, 25000
+   176                                  gpopdelay:
+   177 000000F0 E2FE                        loop gpopdelay
+   178                                      
+   179 000000F2 E461                        in al, 61h
+   180 000000F4 24FC                        and al, 11111100b
+   181 000000F6 E661                        out 61h, al
+   182                                      
+   183 000000F8 59                          pop cx
+   184 000000F9 58                          pop ax
+   185 000000FA C3                          ret
+   186                                  
+   187                                  ;RANDOM LETTER FUNCTION 
+   188                                  gget_random_letter:
+   189 000000FB A1[3D00]                    mov ax, [grandomcounter]
+   190 000000FE 83C007                      add ax, 7
+   191 00000101 A3[3D00]                    mov [grandomcounter], ax
+   192 00000104 31D2                        xor dx, dx
+   193 00000106 8B1E[3B00]                  mov bx, [gletters_count]
+   194 0000010A F7F3                        div bx
+   195 0000010C 89D3                        mov bx, dx
+   196 0000010E 8A87[2100]                  mov al, [gletters + bx]
+   197 00000112 C3                          ret
+   198                                  
+   199                                  ;-------- DRAW CLOUD -----
+   200                                  gdraw_clouds:
+   201 00000113 50                          push ax
+   202 00000114 53                          push bx
+   203 00000115 51                          push cx
+   204                                      
+   205 00000116 8A1E[0A00]                  mov bl, [gcloudchar]
+   206 0000011A 8A3E[0B00]                  mov bh, [gcloudcolor]
+   207                                      
+   208                                      ; CLOUD 1 
+   209 0000011E A1[0C00]                    mov ax, [gcloud1col]
+   210 00000121 83C004                      add ax, 4
+   211 00000124 50                          push ax
+   212 00000125 A1[0E00]                    mov ax, [gcloud1row]
+   213 00000128 50                          push ax
+   214 00000129 E8B301                      call gposition
+   215 0000012C 89D8                        mov ax, bx
+   216 0000012E B90600                      mov cx, 6
+   217 00000131 E8F901                      call gprint
+   218                                  
+   219 00000134 A1[0C00]                    mov ax, [gcloud1col]
+   220 00000137 83C002                      add ax, 2
+   221 0000013A 50                          push ax
+   222 0000013B A1[0E00]                    mov ax, [gcloud1row]
+   223 0000013E 83C001                      add ax, 1
+   224 00000141 50                          push ax
+   225 00000142 E89A01                      call gposition
+   226 00000145 89D8                        mov ax, bx
+   227 00000147 B90A00                      mov cx, 10
+   228 0000014A E8E001                      call gprint
+   229                                  
+   230 0000014D A1[0C00]                    mov ax, [gcloud1col] 
+   231 00000150 50                          push ax
+   232 00000151 A1[0E00]                    mov ax, [gcloud1row]
+   233 00000154 83C002                      add ax, 2
+   234 00000157 50                          push ax
+   235 00000158 E88401                      call gposition
+   236 0000015B 89D8                        mov ax, bx
+   237 0000015D B90E00                      mov cx, 14
+   238 00000160 E8CA01                      call gprint
+   239                                  
+   240 00000163 A1[0C00]                    mov ax, [gcloud1col]
+   241 00000166 83C003                      add ax, 3
+   242 00000169 50                          push ax
+   243 0000016A A1[0E00]                    mov ax, [gcloud1row]
+   244 0000016D 83C003                      add ax, 3
+   245 00000170 50                          push ax
+   246 00000171 E86B01                      call gposition
+   247 00000174 89D8                        mov ax, bx
+   248 00000176 B90800                      mov cx, 8
+   249 00000179 E8B101                      call gprint
+   250                                  
+   251                                      ; CLOUD 2
+   252 0000017C A1[1000]                    mov ax, [gcloud2col]
+   253 0000017F 83C005                      add ax, 5
+   254 00000182 50                          push ax
+   255 00000183 A1[1200]                    mov ax, [gcloud2row]
+   256 00000186 50                          push ax
+   257 00000187 E85501                      call gposition
+   258 0000018A 89D8                        mov ax, bx
+   259 0000018C B90700                      mov cx, 7
+   260 0000018F E89B01                      call gprint
+   261                                  
+   262 00000192 A1[1000]                    mov ax, [gcloud2col]
+   263 00000195 83C002                      add ax, 2
+   264 00000198 50                          push ax
+   265 00000199 A1[1200]                    mov ax, [gcloud2row]
+   266 0000019C 83C001                      add ax, 1
+   267 0000019F 50                          push ax
+   268 000001A0 E83C01                      call gposition
+   269 000001A3 89D8                        mov ax, bx
+   270 000001A5 B90D00                      mov cx, 13
+   271 000001A8 E88201                      call gprint
+   272                                  
+   273 000001AB A1[1000]                    mov ax, [gcloud2col]
+   274 000001AE 50                          push ax
+   275 000001AF A1[1200]                    mov ax, [gcloud2row]
+   276 000001B2 83C002                      add ax, 2
+   277 000001B5 50                          push ax
+   278 000001B6 E82601                      call gposition
+   279 000001B9 89D8                        mov ax, bx
+   280 000001BB B91100                      mov cx, 17
+   281 000001BE E86C01                      call gprint
+   282                                  
+   283 000001C1 A1[1000]                    mov ax, [gcloud2col]
+   284 000001C4 83C004                      add ax, 4
+   285 000001C7 50                          push ax
+   286 000001C8 A1[1200]                    mov ax, [gcloud2row]
+   287 000001CB 83C003                      add ax, 3
+   288 000001CE 50                          push ax
+   289 000001CF E80D01                      call gposition
+   290 000001D2 89D8                        mov ax, bx
+   291 000001D4 B90900                      mov cx, 9
+   292 000001D7 E85301                      call gprint
+   293                                  
+   294                                      ; CLOUD 3
+   295 000001DA A1[1400]                    mov ax, [gcloud3col]
+   296 000001DD 83C002                      add ax, 2
+   297 000001E0 50                          push ax
+   298 000001E1 A1[1600]                    mov ax, [gcloud3row]
+   299 000001E4 50                          push ax
+   300 000001E5 E8F700                      call gposition
+   301 000001E8 89D8                        mov ax, bx
+   302 000001EA B90300                      mov cx, 3
+   303 000001ED E83D01                      call gprint
+   304                                  
+   305 000001F0 A1[1400]                    mov ax, [gcloud3col]
+   306 000001F3 50                          push ax
+   307 000001F4 A1[1600]                    mov ax, [gcloud3row]
+   308 000001F7 83C001                      add ax, 1
+   309 000001FA 50                          push ax
+   310 000001FB E8E100                      call gposition
+   311 000001FE 89D8                        mov ax, bx
+   312 00000200 B90700                      mov cx, 7
+   313 00000203 E82701                      call gprint
+   314                                  
+   315 00000206 A1[1400]                    mov ax, [gcloud3col]
+   316 00000209 83C001                      add ax, 1
+   317 0000020C 50                          push ax
+   318 0000020D A1[1600]                    mov ax, [gcloud3row]
+   319 00000210 83C002                      add ax, 2
+   320 00000213 50                          push ax
+   321 00000214 E8C800                      call gposition
+   322 00000217 89D8                        mov ax, bx
+   323 00000219 B90500                      mov cx, 5
+   324 0000021C E80E01                      call gprint
+   325                                  
+   326                                      ; CLOUD 4
+   327 0000021F A1[1800]                    mov ax, [gcloud4col]
+   328 00000222 83C002                      add ax, 2
+   329 00000225 50                          push ax
+   330 00000226 A1[1A00]                    mov ax, [gcloud4row]
+   331 00000229 50                          push ax
+   332 0000022A E8B200                      call gposition
+   333 0000022D 89D8                        mov ax, bx
+   334 0000022F B90500                      mov cx, 5
+   335 00000232 E8F800                      call gprint
+   336                                  
+   337 00000235 A1[1800]                    mov ax, [gcloud4col]
+   338 00000238 50                          push ax
+   339 00000239 A1[1A00]                    mov ax, [gcloud4row]
+   340 0000023C 83C001                      add ax, 1
+   341 0000023F 50                          push ax
+   342 00000240 E89C00                      call gposition
+   343 00000243 89D8                        mov ax, bx
+   344 00000245 B90900                      mov cx, 9
+   345 00000248 E8E200                      call gprint
+   346                                  
+   347 0000024B A1[1800]                    mov ax, [gcloud4col]
+   348 0000024E 83C002                      add ax, 2
+   349 00000251 50                          push ax
+   350 00000252 A1[1A00]                    mov ax, [gcloud4row]
+   351 00000255 83C002                      add ax, 2
+   352 00000258 50                          push ax
+   353 00000259 E88300                      call gposition
+   354 0000025C 89D8                        mov ax, bx
+   355 0000025E B90500                      mov cx, 5
+   356 00000261 E8C900                      call gprint
+   357                                  
+   358                                      ; CLOUD 5
+   359 00000264 A1[1C00]                    mov ax, [gcloud5col]
+   360 00000267 83C003                      add ax, 3
+   361 0000026A 50                          push ax
+   362 0000026B A1[1E00]                    mov ax, [gcloud5row]
+   363 0000026E 50                          push ax
+   364 0000026F E86D00                      call gposition
+   365 00000272 89D8                        mov ax, bx
+   366 00000274 B90600                      mov cx, 6
+   367 00000277 E8B300                      call gprint
+   368                                  
+   369 0000027A A1[1C00]                    mov ax, [gcloud5col]
+   370 0000027D 83C001                      add ax, 1
+   371 00000280 50                          push ax
+   372 00000281 A1[1E00]                    mov ax, [gcloud5row]
+   373 00000284 83C001                      add ax, 1
+   374 00000287 50                          push ax
+   375 00000288 E85400                      call gposition
+   376 0000028B 89D8                        mov ax, bx
+   377 0000028D B90A00                      mov cx, 10
+   378 00000290 E89A00                      call gprint
+   379                                  
+   380 00000293 A1[1C00]                    mov ax, [gcloud5col]
+   381 00000296 50                          push ax
+   382 00000297 A1[1E00]                    mov ax, [gcloud5row]
+   383 0000029A 83C002                      add ax, 2
+   384 0000029D 50                          push ax
+   385 0000029E E83E00                      call gposition
+   386 000002A1 89D8                        mov ax, bx
+   387 000002A3 B90C00                      mov cx, 12
+   388 000002A6 E88400                      call gprint
+   389                                  
+   390 000002A9 A1[1C00]                    mov ax, [gcloud5col]
+   391 000002AC 83C002                      add ax, 2
+   392 000002AF 50                          push ax
+   393 000002B0 A1[1E00]                    mov ax, [gcloud5row]
+   394 000002B3 83C003                      add ax, 3
+   395 000002B6 50                          push ax
+   396 000002B7 E82500                      call gposition
+   397 000002BA 89D8                        mov ax, bx
+   398 000002BC B90800                      mov cx, 8
+   399 000002BF E86B00                      call gprint
+   400                                  
+   401 000002C2 59                          pop cx
+   402 000002C3 5B                          pop bx
+   403 000002C4 58                          pop ax
+   404 000002C5 C3                          ret
+   405                                  
+   406                                  gclrscr:
+   407 000002C6 B800B8                      mov ax, 0xb800
+   408 000002C9 8EC0                        mov es, ax
+   409 000002CB BF0000                      mov di, 0
+   410 000002CE B020                        mov al, ' '
+   411 000002D0 B407                        mov ah, 0x07
+   412                                  gclearing:
+   413 000002D2 268905                      mov word[es:di], ax
+   414 000002D5 83C702                      add di, 2
+   415 000002D8 81FFA00F                    cmp di, 4000
+   416 000002DC 75F4                        jne gclearing
+   417 000002DE C3                          ret
+   418                                      
+   419                                  gposition:
+   420 000002DF 55                          push bp
+   421 000002E0 89E5                        mov bp, sp
+   422 000002E2 50                          push ax
+   423                                      
+   424 000002E3 A1[0100]                    mov ax, [gvideomembase]
+   425 000002E6 8EC0                        mov es, ax
+   426 000002E8 A0[0300]                    mov al, [gscreencols]
+   427 000002EB F66604                      mul byte [bp+4]
+   428 000002EE 034606                      add ax, [bp+6]
+   429 000002F1 D1E0                        shl ax, 1
+   430 000002F3 89C6                        mov si, ax
+   431                                      
+   432 000002F5 58                          pop ax
+   433 000002F6 5D                          pop bp
+   434 000002F7 C20400                      ret 4
+   435                                  
+   436                                  gvertical:
+   437 000002FA 51                          push cx 
+   438                                  gverticalline:
+   439 000002FB 268905                      mov [es:di], ax
+   440 000002FE 81C7A000                    add di, 160
+   441 00000302 E2F7                        loop gverticalline
+   442 00000304 59                          pop cx
+   443 00000305 C3                          ret
+   444                                  
+   445                                  gprintvert:
+   446 00000306 55                          push bp
+   447 00000307 89E5                        mov bp, sp
+   448 00000309 50                          push ax
+   449 0000030A 57                          push di
+   450 0000030B 06                          push es
+   451 0000030C 89F7                        mov di, si
+   452 0000030E E8E9FF                      call gvertical
+   453 00000311 07                          pop es
+   454 00000312 5F                          pop di
+   455 00000313 58                          pop ax
+   456 00000314 5D                          pop bp
+   457 00000315 C3                          ret
+   458                                  
+   459                                  gballoon:
+   460 00000316 51                          push cx
+   461                                  gballoonprn:
+   462 00000317 268905                      mov [es:di], ax
+   463 0000031A 83C702                      add di, 2
+   464 0000031D E2F8                        loop gballoonprn
+   465 0000031F 59                          pop cx
+   466 00000320 C3                          ret
+   467                                  
+   468                                  gthread:
+   469 00000321 51                          push cx
+   470                                  gthreadloop:
+   471 00000322 268905                      mov [es:di], ax
+   472 00000325 81C7A000                    add di, 160
+   473 00000329 E2F7                        loop gthreadloop
+   474 0000032B 59                          pop cx
+   475 0000032C C3                          ret
+   476                                  
+   477                                  gprint:
+   478 0000032D 55                          push bp
+   479 0000032E 89E5                        mov bp, sp
+   480 00000330 50                          push ax
+   481 00000331 57                          push di
+   482 00000332 06                          push es
+   483 00000333 89F7                        mov di, si
+   484 00000335 E8DEFF                      call gballoon 
+   485 00000338 07                          pop es
+   486 00000339 5F                          pop di
+   487 0000033A 58                          pop ax
+   488 0000033B 5D                          pop bp
+   489 0000033C C3                          ret
+   490                                  
+   491                                  gfillbackground:
+   492 0000033D A1[0100]                    mov ax, [gvideomembase]
+   493 00000340 8EC0                        mov es, ax
+   494 00000342 BF0000                      mov di, 0
+   495 00000345 8B0E[0400]                  mov cx, [gscreensize]
+   496 00000349 A0[0600]                    mov al, [gspacechar]
+   497 0000034C 8A26[0000]                  mov ah, [gbgcolorbyte]
+   498                                  gfillloop:
+   499 00000350 268905                      mov [es:di], ax
+   500 00000353 83C702                      add di, 2
+   501 00000356 E2F8                        loop gfillloop
+   502 00000358 C3                          ret 
+   503                                  
+   504                                  gprinttext:
+   505 00000359 55                          push bp
+   506 0000035A 89E5                        mov bp, sp
+   507 0000035C 06                          push es
+   508 0000035D 50                          push ax
+   509 0000035E 51                          push cx
+   510 0000035F 57                          push di
+   511 00000360 56                          push si
+   512                                  
+   513 00000361 A1[0100]                    mov ax, [gvideomembase]
+   514 00000364 8EC0                        mov es, ax
+   515 00000366 8B7E08                      mov di, [bp+8] 
+   516 00000369 8B7606                      mov si, [bp+6]
+   517 0000036C 8B4E04                      mov cx, [bp+4]
+   518 0000036F B4B0                        mov ah, 0xB0
+   519                                  
+   520                                  gnextchar:
+   521 00000371 8A04                        mov al, [si]
+   522 00000373 268905                      mov [es:di], ax
+   523 00000376 83C702                      add di, 2
+   524 00000379 46                          inc si
+   525 0000037A E2F5                        loop gnextchar
+   526                                  
+   527 0000037C 5E                          pop si
+   528 0000037D 5F                          pop di
+   529 0000037E 59                          pop cx
+   530 0000037F 58                          pop ax
+   531 00000380 07                          pop es
+   532 00000381 5D                          pop bp
+   533 00000382 C20400                      ret 4
+   534                                  
+   535                                  draw_gameplay_screen:
+   536 00000385 B80310                      mov ax, 1003h
+   537 00000388 8A1E[0700]                  mov bl, [gcursoroff]
+   538 0000038C CD10                        int 10h
+   539 0000038E E835FF                      call gclrscr
+   540 00000391 E8A9FF                      call gfillbackground
+   541 00000394 E87CFD                      call gdraw_clouds
+   542                                      
+   543                                      game_display:
+   544 00000397 50                          push ax
+   545 00000398 53                          push bx
+   546 00000399 51                          push cx
+   547 0000039A 52                          push dx
+   548 0000039B 56                          push si
+   549 0000039C 57                          push di
+   550 0000039D 06                          push es
+   551 0000039E A1[4900]                    mov ax, [gscorecol]
+   552 000003A1 50                          push ax
+   553 000003A2 A1[4700]                    mov ax, [gscorerow]
+   554 000003A5 50                          push ax
+   555 000003A6 E836FF                      call gposition
+   556                                      
+   557 000003A9 56                          push si
+   558 000003AA B8[3F00]                    mov ax, gscore
+   559 000003AD 50                          push ax
+   560 000003AE FF36[4500]                  push word [gscorelength]
+   561 000003B2 E8A4FF                      call gprinttext
+   562                                  
+   563 000003B5 E8D007                      call gprint_score_num
+   564                                      
+   565 000003B8 A1[5700]                    mov ax, [gtimecol]
+   566 000003BB 50                          push ax
+   567 000003BC A1[5500]                    mov ax, [gtimerow]
+   568 000003BF 50                          push ax
+   569 000003C0 E81CFF                      call gposition
+   570                                      
+   571 000003C3 56                          push si
+   572 000003C4 B8[4E00]                    mov ax, gtime
+   573 000003C7 50                          push ax
+   574 000003C8 FF36[5300]                  push word [gtimelength]
+   575 000003CC E88AFF                      call gprinttext
+   576                                  
+   577 000003CF E80208                      call gprint_time_num
+   578                                  
+   579 000003D2 B84000                      mov ax, 0x40
+   580 000003D5 8EC0                        mov es, ax
+   581 000003D7 26A16C00                    mov ax, [es:0x6c]
+   582 000003DB A3[5E00]                    mov [glast_tick], ax
+   583                                      
+   584 000003DE 8A1E[B600]                  mov bl, [gvolspeakerchar]
+   585 000003E2 8A3E[B700]                  mov bh, [gvolspeakercolor]
+   586                                      
+   587 000003E6 A1[A800]                    mov ax, [gvolbcol]
+   588 000003E9 50                          push ax
+   589 000003EA A1[AA00]                    mov ax, [gvolbrow]
+   590 000003ED 50                          push ax
+   591 000003EE E8EEFE                      call gposition
+   592 000003F1 89D8                        mov ax, bx
+   593 000003F3 8B0E[AC00]                  mov cx, [gvolblen]
+   594 000003F7 E833FF                      call gprint
+   595                                      
+   596 000003FA A1[AE00]                    mov ax, [gvoltcol]
+   597 000003FD 50                          push ax
+   598 000003FE A1[B000]                    mov ax, [gvoltrow]
+   599 00000401 50                          push ax
+   600 00000402 E8DAFE                      call gposition
+   601 00000405 89D8                        mov ax, bx
+   602 00000407 B90100                      mov cx, 1
+   603 0000040A E820FF                      call gprint
+   604                                      
+   605 0000040D A1[AE00]                    mov ax, [gvoltcol]
+   606 00000410 50                          push ax
+   607 00000411 A1[B400]                    mov ax, [gvoltbotrow]
+   608 00000414 50                          push ax
+   609 00000415 E8C7FE                      call gposition
+   610 00000418 89D8                        mov ax, bx
+   611 0000041A B90100                      mov cx, 1
+   612 0000041D E80DFF                      call gprint
+   613                                      
+   614 00000420 A1[AE00]                    mov ax, [gvoltcol]
+   615 00000423 50                          push ax
+   616 00000424 A1[B200]                    mov ax, [gvolttoprow]
+   617 00000427 50                          push ax
+   618 00000428 E8B4FE                      call gposition
+   619 0000042B 89D8                        mov ax, bx
+   620 0000042D B90100                      mov cx, 1
+   621 00000430 E8FAFE                      call gprint
+   622                                      
+   623 00000433 8A1E[CA00]                  mov bl, [gvolwavechar]
+   624 00000437 8A3E[CB00]                  mov bh, [gvolwavecolor]
+   625                                      
+   626 0000043B A1[B800]                    mov ax, [gvolw1col]
+   627 0000043E 50                          push ax 
+   628 0000043F A1[BA00]                    mov ax, [gvolw1row]
+   629 00000442 50                          push ax 
+   630 00000443 E899FE                      call gposition 
+   631 00000446 89D8                        mov ax, bx
+   632 00000448 8B0E[BC00]                  mov cx, [gvolw1len]
+   633 0000044C E8B7FE                      call gprintvert
+   634                                      
+   635 0000044F A1[BE00]                    mov ax, [gvolw2col]
+   636 00000452 50                          push ax 
+   637 00000453 A1[C000]                    mov ax, [gvolw2row]
+   638 00000456 50                          push ax 
+   639 00000457 E885FE                      call gposition 
+   640 0000045A 89D8                        mov ax, bx
+   641 0000045C 8B0E[C200]                  mov cx, [gvolw2len]
+   642 00000460 E8A3FE                      call gprintvert
+   643                                      
+   644 00000463 A1[C400]                    mov ax, [gvolw3col]
+   645 00000466 50                          push ax 
+   646 00000467 A1[C600]                    mov ax, [gvolw3row]
+   647 0000046A 50                          push ax 
+   648 0000046B E871FE                      call gposition 
+   649 0000046E 89D8                        mov ax, bx
+   650 00000470 8B0E[C800]                  mov cx, [gvolw3len]
+   651 00000474 E88FFE                      call gprintvert
+   652                                      
+   653 00000477 E899FC                      call gdraw_clouds
+   654                                  
+   655 0000047A E87EFC                      call gget_random_letter
+   656 0000047D A2[6E00]                    mov [gb1letterchar], al
+   657                                      
+   658 00000480 E878FC                      call gget_random_letter
+   659 00000483 A2[8700]                    mov [gb2letterchar], al
+   660                                      
+   661 00000486 E872FC                      call gget_random_letter  
+   662 00000489 A2[9700]                    mov [gb3letterchar], al
+   663                                      
+   664 0000048C E86CFC                      call gget_random_letter
+   665 0000048F A2[A700]                    mov [gb4letterchar], al
+   666                                  
+   667 00000492 E83602                      call gdraw_balloons
+   668                                  
+   669                                  gballoon_loop:
+   670 00000495 50                          push ax
+   671 00000496 53                          push bx
+   672 00000497 06                          push es
+   673                                      
+   674 00000498 B84000                      mov ax, 0x40
+   675 0000049B 8EC0                        mov es, ax
+   676 0000049D 26A16C00                    mov ax, [es:0x6c]
+   677 000004A1 8B1E[5E00]                  mov bx, [glast_tick]
+   678 000004A5 29D8                        sub ax, bx
+   679 000004A7 83F812                      cmp ax, 18
+   680 000004AA 7C3E                        jl gskip_timer
+   681                                      
+   682 000004AC 26A16C00                    mov ax, [es:0x6c]
+   683 000004B0 A3[5E00]                    mov [glast_tick], ax
+   684                                  
+   685 000004B3 A1[5C00]                    mov ax, [gtimer_sec]
+   686 000004B6 83F800                      cmp ax, 0
+   687 000004B9 7514                        jne gdec_sec
+   688                                      
+   689 000004BB A1[5A00]                    mov ax, [gtimer_min]
+   690 000004BE 83F800                      cmp ax, 0
+   691 000004C1 7415                        je gtimer_finished
+   692 000004C3 FF0E[5A00]                  dec word [gtimer_min]
+   693 000004C7 C706[5C00]3B00              mov word [gtimer_sec], 59
+   694 000004CD EB04                        jmp gupdate_timer_display
+   695                                      
+   696                                  gdec_sec:
+   697 000004CF FF0E[5C00]                  dec word [gtimer_sec]
+   698                                      
+   699                                  gupdate_timer_display:
+   700 000004D3 E8FE06                      call gprint_time_num
+   701 000004D6 EB12                        jmp gskip_timer
+   702                                      
+   703                                  gtimer_finished:
+   704 000004D8 07                          pop es
+   705 000004D9 5B                          pop bx
+   706 000004DA 58                          pop ax
+   707                                      
+   708                                      ; Reset timer for next game
+   709 000004DB C706[5A00]0200              mov word [gtimer_min], 2
+   710 000004E1 C706[5C00]0000              mov word [gtimer_sec], 0
+   711                                      
+   712                                      ; Call gameover screen
+   713                                      call draw_gameover_screen
+   713          ******************       error: symbol `draw_gameover_screen' not defined
+   714                                      
+   715                                  gskip_timer:
+   716 000004E7 07                          pop es
+   717 000004E8 5B                          pop bx
+   718 000004E9 58                          pop ax
+   719                                  
+   720 000004EA 8B1E[0800]                  mov bx, [gballoonspeed]
+   721                                  gouterloop:
+   722 000004EE B9FFFF                      mov cx, 0xFFFF
+   723                                  ginnerloop:
+   724 000004F1 49                          dec cx
+   725 000004F2 75FD                        jnz ginnerloop
+   726 000004F4 4B                          dec bx
+   727 000004F5 75F7                        jnz gouterloop
+   728                                      
+   729 000004F7 B401                        mov ah, 0x01
+   730 000004F9 CD16                        int 0x16
+   731 000004FB 7459                        jz gno_key_pressed
+   732                                      
+   733 000004FD B400                        mov ah, 0x00
+   734 000004FF CD16                        int 0x16
+   735 00000501 A2[2000]                    mov [gkeypressed], al
+   736                                  	
+   737 00000504 3C20                        cmp al, 0x20
+   738 00000506 0F842C07                    je go_space
+   739                                      
+   740 0000050A 3C61                        cmp al, 'a'
+   741 0000050C 720C                        jb gnotlowercase
+   742 0000050E 3C7A                        cmp al, 'z'
+   743 00000510 7708                        ja gnotlowercase
+   744 00000512 2C20                        sub al, 32
+   745 00000514 A2[2000]                    mov [gkeypressed], al
+   746                                      
+   747                                  gnotlowercase:
+   748 00000517 A0[6E00]                    mov al, [gb1letterchar]
+   749 0000051A 3A06[2000]                  cmp al, [gkeypressed]
+   750 0000051E 7509                        jne gcheck_balloon2
+   751 00000520 E8E904                      call gclear_single_balloon1
+   752 00000523 E9FF00                      jmp gredrawballoons
+   753                                      
+   754                                  gcheck_balloon2:
+   755 00000526 A0[8700]                    mov al, [gb2letterchar]
+   756 00000529 3A06[2000]                  cmp al, [gkeypressed]
+   757 0000052D 7509                        jne gcheck_balloon3
+   758 0000052F E83905                      call gclear_single_balloon2
+   759 00000532 E9F000                      jmp gredrawballoons
+   760                                      
+   761                                  gcheck_balloon3:
+   762 00000535 A0[9700]                    mov al, [gb3letterchar]
+   763 00000538 3A06[2000]                  cmp al, [gkeypressed]
+   764 0000053C 7509                        jne gcheck_balloon4
+   765 0000053E E88905                      call gclear_single_balloon3
+   766 00000541 E9E100                      jmp gredrawballoons
+   767                                      
+   768                                  gcheck_balloon4:
+   769 00000544 A0[A700]                    mov al, [gb4letterchar]
+   770 00000547 3A06[2000]                  cmp al, [gkeypressed]
+   771 0000054B 7509                        jne gno_key_pressed
+   772 0000054D E8D905                      call gclear_single_balloon4
+   773 00000550 E9D200                      jmp gredrawballoons
+   774                                      
+   775                                  gno_key_pressed:
+   776 00000553 E8D800                      call gclearballoons
+   777                                  
+   778 00000556 FF0E[6200]                  dec word [gb1row]
+   779 0000055A FF0E[7200]                  dec word [gb1letterrow]
+   780 0000055E FF0E[7600]                  dec word [gb1threadrow]
+   781 00000562 833E[6200]01                cmp word [gb1row], 1
+   782 00000567 7523                        jne gnextballoon1
+   783 00000569 C706[6200]1900              mov word [gb1row], 25
+   784 0000056F A1[6200]                    mov ax, [gb1row]
+   785 00000572 0306[D400]                  add ax, [gletteroffset]
+   786 00000576 A3[7200]                    mov [gb1letterrow], ax
+   787 00000579 A1[6200]                    mov ax, [gb1row]
+   788 0000057C 0306[D600]                  add ax, [gthreadoffset]
+   789 00000580 A3[7600]                    mov [gb1threadrow], ax
+   790 00000583 E875FB                      call gget_random_letter
+   791 00000586 A2[6E00]                    mov [gb1letterchar], al
+   792                                  gnextballoon1:
+   793                                  
+   794 00000589 FF0E[7A00]                  dec word [gb2row]
+   795 0000058D FF0E[8100]                  dec word [gb2letterrow]
+   796 00000591 FF0E[8500]                  dec word [gb2threadrow]
+   797 00000595 833E[7A00]01                cmp word [gb2row], 1
+   798 0000059A 7523                        jne gnextballoon2
+   799 0000059C C706[7A00]1900              mov word [gb2row], 25
+   800 000005A2 A1[7A00]                    mov ax, [gb2row]
+   801 000005A5 0306[D400]                  add ax, [gletteroffset]
+   802 000005A9 A3[8100]                    mov [gb2letterrow], ax
+   803 000005AC A1[7A00]                    mov ax, [gb2row]
+   804 000005AF 0306[D600]                  add ax, [gthreadoffset]
+   805 000005B3 A3[8500]                    mov [gb2threadrow], ax
+   806 000005B6 E842FB                      call gget_random_letter
+   807 000005B9 A2[8700]                    mov [gb2letterchar], al
+   808                                  gnextballoon2:
+   809                                  
+   810 000005BC FF0E[8A00]                  dec word [gb3row]
+   811 000005C0 FF0E[9100]                  dec word [gb3letterrow]
+   812 000005C4 FF0E[9500]                  dec word [gb3threadrow]
+   813 000005C8 833E[8A00]01                cmp word [gb3row], 1
+   814 000005CD 7523                        jne gnextballoon3
+   815 000005CF C706[8A00]1900              mov word [gb3row], 25
+   816 000005D5 A1[8A00]                    mov ax, [gb3row]
+   817 000005D8 0306[D400]                  add ax, [gletteroffset]
+   818 000005DC A3[9100]                    mov [gb3letterrow], ax
+   819 000005DF A1[8A00]                    mov ax, [gb3row]
+   820 000005E2 0306[D600]                  add ax, [gthreadoffset]
+   821 000005E6 A3[9500]                    mov [gb3threadrow], ax
+   822 000005E9 E80FFB                      call gget_random_letter
+   823 000005EC A2[9700]                    mov [gb3letterchar], al
+   824                                  gnextballoon3:
+   825                                  
+   826 000005EF FF0E[9A00]                  dec word [gb4row]
+   827 000005F3 FF0E[A100]                  dec word [gb4letterrow]
+   828 000005F7 FF0E[A500]                  dec word [gb4threadrow]
+   829 000005FB 833E[9A00]01                cmp word [gb4row], 1
+   830 00000600 7523                        jne gnextballoon4
+   831 00000602 C706[9A00]1900              mov word [gb4row], 25
+   832 00000608 A1[9A00]                    mov ax, [gb4row]
+   833 0000060B 0306[D400]                  add ax, [gletteroffset]
+   834 0000060F A3[A100]                    mov [gb4letterrow], ax
+   835 00000612 A1[9A00]                    mov ax, [gb4row]
+   836 00000615 0306[D600]                  add ax, [gthreadoffset]
+   837 00000619 A3[A500]                    mov [gb4threadrow], ax
+   838 0000061C E8DCFA                      call gget_random_letter
+   839 0000061F A2[A700]                    mov [gb4letterchar], al
+   840                                  gnextballoon4:
+   841                                  
+   842                                  gredrawballoons:
+   843 00000622 E8EEFA                      call gdraw_clouds
+   844 00000625 E8A300                      call gdraw_balloons
+   845 00000628 E96AFE                      jmp gballoon_loop
+   846                                  
+   847                                  gclearballoons:
+   848 0000062B 50                          push ax
+   849 0000062C 53                          push bx
+   850 0000062D 51                          push cx
+   851 0000062E 52                          push dx
+   852                                  
+   853 0000062F 8A1E[0600]                  mov bl, [gspacechar]
+   854 00000633 8A3E[0000]                  mov bh, [gbgcolorbyte]
+   855                                      
+   856 00000637 8B16[CE00]                  mov dx, [gclearheight]
+   857                                  gclear_b1loop:
+   858 0000063B A1[6000]                    mov ax, [gb1col]
+   859 0000063E 83E801                      sub ax, 1
+   860 00000641 50                          push ax
+   861 00000642 A1[6200]                    mov ax, [gb1row]
+   862 00000645 01D0                        add ax, dx
+   863 00000647 83E801                      sub ax, 1
+   864 0000064A 50                          push ax
+   865 0000064B E891FC                      call gposition
+   866 0000064E 89D8                        mov ax, bx
+   867 00000650 8B0E[D000]                  mov cx, [gclearwidth]
+   868 00000654 E8D6FC                      call gprint
+   869 00000657 4A                          dec dx
+   870 00000658 75E1                        jnz gclear_b1loop
+   871                                      
+   872 0000065A 8B16[CE00]                  mov dx, [gclearheight]
+   873                                  gclear_b2loop:
+   874 0000065E A1[7800]                    mov ax, [gb2col]
+   875 00000661 83E801                      sub ax, 1
+   876 00000664 50                          push ax
+   877 00000665 A1[7A00]                    mov ax, [gb2row]
+   878 00000668 01D0                        add ax, dx
+   879 0000066A 83E801                      sub ax, 1
+   880 0000066D 50                          push ax
+   881 0000066E E86EFC                      call gposition
+   882 00000671 89D8                        mov ax, bx
+   883 00000673 8B0E[D000]                  mov cx, [gclearwidth]
+   884 00000677 E8B3FC                      call gprint
+   885 0000067A 4A                          dec dx
+   886 0000067B 75E1                        jnz gclear_b2loop
+   887                                      
+   888 0000067D 8B16[CE00]                  mov dx, [gclearheight]
+   889                                  gclear_b3loop:
+   890 00000681 A1[8800]                    mov ax, [gb3col]
+   891 00000684 83E801                      sub ax, 1
+   892 00000687 50                          push ax
+   893 00000688 A1[8A00]                    mov ax, [gb3row]
+   894 0000068B 01D0                        add ax, dx
+   895 0000068D 83E801                      sub ax, 1
+   896 00000690 50                          push ax
+   897 00000691 E84BFC                      call gposition
+   898 00000694 89D8                        mov ax, bx
+   899 00000696 8B0E[D000]                  mov cx, [gclearwidth]
+   900 0000069A E890FC                      call gprint
+   901 0000069D 4A                          dec dx
+   902 0000069E 75E1                        jnz gclear_b3loop
+   903                                      
+   904 000006A0 8B16[CE00]                  mov dx, [gclearheight]
+   905                                  gclear_b4loop:
+   906 000006A4 A1[9800]                    mov ax, [gb4col]
+   907 000006A7 83E801                      sub ax, 1
+   908 000006AA 50                          push ax
+   909 000006AB A1[9A00]                    mov ax, [gb4row]
+   910 000006AE 01D0                        add ax, dx
+   911 000006B0 83E801                      sub ax, 1
+   912 000006B3 50                          push ax
+   913 000006B4 E828FC                      call gposition
+   914 000006B7 89D8                        mov ax, bx
+   915 000006B9 8B0E[D000]                  mov cx, [gclearwidth]
+   916 000006BD E86DFC                      call gprint
+   917 000006C0 4A                          dec dx
+   918 000006C1 75E1                        jnz gclear_b4loop
+   919                                      
+   920 000006C3 5A                          pop dx
+   921 000006C4 59                          pop cx
+   922 000006C5 5B                          pop bx
+   923 000006C6 58                          pop ax
+   924 000006C7 C3                          ret
+   925                                  
+   926                                  gdraw_balloons:
+   927 000006C8 8A1E[6C00]                  mov bl, [gb1char]
+   928 000006CC 8A3E[6D00]                  mov bh, [gb1color]
+   929                                      
+   930 000006D0 A1[6000]                    mov ax, [gb1col]
+   931 000006D3 50                          push ax
+   932 000006D4 A1[6200]                    mov ax, [gb1row]
+   933 000006D7 50                          push ax
+   934 000006D8 E804FC                      call gposition
+   935 000006DB 89D8                        mov ax, bx
+   936 000006DD 8B0E[6400]                  mov cx, [gb1w1len]
+   937 000006E1 E849FC                      call gprint
+   938                                      
+   939 000006E4 A1[6000]                    mov ax, [gb1col]
+   940 000006E7 83E801                      sub ax, 1
+   941 000006EA 50                          push ax
+   942 000006EB A1[6200]                    mov ax, [gb1row]
+   943 000006EE 83C001                      add ax, 1
+   944 000006F1 50                          push ax
+   945 000006F2 E8EAFB                      call gposition
+   946 000006F5 89D8                        mov ax, bx
+   947 000006F7 8B0E[6600]                  mov cx, [gb1w2len]
+   948 000006FB E82FFC                      call gprint
+   949                                      
+   950 000006FE A1[6000]                    mov ax, [gb1col]
+   951 00000701 83E801                      sub ax, 1
+   952 00000704 50                          push ax
+   953 00000705 A1[6200]                    mov ax, [gb1row]
+   954 00000708 83C002                      add ax, 2
+   955 0000070B 50                          push ax
+   956 0000070C E8D0FB                      call gposition
+   957 0000070F 89D8                        mov ax, bx
+   958 00000711 8B0E[6600]                  mov cx, [gb1w2len]
+   959 00000715 E815FC                      call gprint
+   960                                      
+   961 00000718 A1[6000]                    mov ax, [gb1col]
+   962 0000071B 83E801                      sub ax, 1
+   963 0000071E 50                          push ax
+   964 0000071F A1[6200]                    mov ax, [gb1row]
+   965 00000722 83C003                      add ax, 3
+   966 00000725 50                          push ax
+   967 00000726 E8B6FB                      call gposition
+   968 00000729 89D8                        mov ax, bx
+   969 0000072B 8B0E[6600]                  mov cx, [gb1w2len]
+   970 0000072F E8FBFB                      call gprint
+   971                                      
+   972 00000732 A1[6000]                    mov ax, [gb1col]
+   973 00000735 50                          push ax
+   974 00000736 A1[6200]                    mov ax, [gb1row]
+   975 00000739 83C004                      add ax, 4
+   976 0000073C 50                          push ax
+   977 0000073D E89FFB                      call gposition
+   978 00000740 89D8                        mov ax, bx
+   979 00000742 8B0E[6400]                  mov cx, [gb1w1len]
+   980 00000746 E8E4FB                      call gprint
+   981                                      
+   982 00000749 A1[6000]                    mov ax, [gb1col]
+   983 0000074C 83C001                      add ax, 1
+   984 0000074F 50                          push ax
+   985 00000750 A1[6200]                    mov ax, [gb1row]
+   986 00000753 83C005                      add ax, 5
+   987 00000756 50                          push ax
+   988 00000757 E885FB                      call gposition
+   989 0000075A 89D8                        mov ax, bx
+   990 0000075C 8B0E[6800]                  mov cx, [gb1w3len]
+   991 00000760 E8CAFB                      call gprint
+   992                                      
+   993 00000763 8A1E[CC00]                  mov bl, [gthreadchar]
+   994 00000767 8A3E[CD00]                  mov bh, [gthreadcolor]
+   995                                      
+   996 0000076B A1[7400]                    mov ax, [gb1threadcol]
+   997 0000076E 50                          push ax
+   998 0000076F A1[7600]                    mov ax, [gb1threadrow]
+   999 00000772 50                          push ax
+  1000 00000773 E869FB                      call gposition 
+  1001 00000776 89F7                        mov di, si
+  1002 00000778 89D8                        mov ax, bx
+  1003 0000077A 8B0E[6A00]                  mov cx, [gb1threadlen]
+  1004 0000077E E8A0FB                      call gthread
+  1005                                      
+  1006 00000781 A1[7000]                    mov ax, [gb1lettercol]
+  1007 00000784 50                          push ax
+  1008 00000785 A1[7200]                    mov ax, [gb1letterrow]
+  1009 00000788 50                          push ax
+  1010 00000789 E853FB                      call gposition 
+  1011 0000078C 89F7                        mov di, si
+  1012 0000078E A0[6E00]                    mov al, [gb1letterchar]
+  1013 00000791 8A26[6F00]                  mov ah, [gb1lettercolor]
+  1014 00000795 268905                      mov [es:di], ax
+  1015                                      
+  1016 00000798 8A1E[7C00]                  mov bl, [gb2char]
+  1017 0000079C 8A3E[7D00]                  mov bh, [gb2color]
+  1018                                      
+  1019 000007A0 A1[7800]                    mov ax, [gb2col]
+  1020 000007A3 50                          push ax
+  1021 000007A4 A1[7A00]                    mov ax, [gb2row]
+  1022 000007A7 50                          push ax
+  1023 000007A8 E834FB                      call gposition
+  1024 000007AB 89D8                        mov ax, bx
+  1025 000007AD 8B0E[6400]                  mov cx, [gb1w1len]
+  1026 000007B1 E879FB                      call gprint
+  1027                                      
+  1028 000007B4 A1[7800]                    mov ax, [gb2col]
+  1029 000007B7 83E801                      sub ax, 1
+  1030 000007BA 50                          push ax
+  1031 000007BB A1[7A00]                    mov ax, [gb2row]
+  1032 000007BE 83C001                      add ax, 1
+  1033 000007C1 50                          push ax
+  1034 000007C2 E81AFB                      call gposition
+  1035 000007C5 89D8                        mov ax, bx
+  1036 000007C7 8B0E[6600]                  mov cx, [gb1w2len]
+  1037 000007CB E85FFB                      call gprint
+  1038                                      
+  1039 000007CE A1[7800]                    mov ax, [gb2col]
+  1040 000007D1 83E801                      sub ax, 1
+  1041 000007D4 50                          push ax
+  1042 000007D5 A1[7A00]                    mov ax, [gb2row]
+  1043 000007D8 83C002                      add ax, 2
+  1044 000007DB 50                          push ax
+  1045 000007DC E800FB                      call gposition
+  1046 000007DF 89D8                        mov ax, bx
+  1047 000007E1 8B0E[6600]                  mov cx, [gb1w2len]
+  1048 000007E5 E845FB                      call gprint
+  1049                                      
+  1050 000007E8 A1[7800]                    mov ax, [gb2col]
+  1051 000007EB 83E801                      sub ax, 1
+  1052 000007EE 50                          push ax
+  1053 000007EF A1[7A00]                    mov ax, [gb2row]
+  1054 000007F2 83C003                      add ax, 3
+  1055 000007F5 50                          push ax
+  1056 000007F6 E8E6FA                      call gposition
+  1057 000007F9 89D8                        mov ax, bx
+  1058 000007FB 8B0E[6600]                  mov cx, [gb1w2len]
+  1059 000007FF E82BFB                      call gprint
+  1060                                      
+  1061 00000802 A1[7800]                    mov ax, [gb2col]
+  1062 00000805 50                          push ax
+  1063 00000806 A1[7A00]                    mov ax, [gb2row]
+  1064 00000809 83C004                      add ax, 4
+  1065 0000080C 50                          push ax
+  1066 0000080D E8CFFA                      call gposition
+  1067 00000810 89D8                        mov ax, bx
+  1068 00000812 8B0E[6400]                  mov cx, [gb1w1len]
+  1069 00000816 E814FB                      call gprint
+  1070                                      
+  1071 00000819 A1[7800]                    mov ax, [gb2col]
+  1072 0000081C 83C001                      add ax, 1
+  1073 0000081F 50                          push ax
+  1074 00000820 A1[7A00]                    mov ax, [gb2row]
+  1075 00000823 83C005                      add ax, 5
+  1076 00000826 50                          push ax
+  1077 00000827 E8B5FA                      call gposition
+  1078 0000082A 89D8                        mov ax, bx
+  1079 0000082C 8B0E[6800]                  mov cx, [gb1w3len]
+  1080 00000830 E8FAFA                      call gprint
+  1081                                      
+  1082 00000833 8A1E[CC00]                  mov bl, [gthreadchar]
+  1083 00000837 8A3E[CD00]                  mov bh, [gthreadcolor]
+  1084                                      
+  1085 0000083B A1[8300]                    mov ax, [gb2threadcol]
+  1086 0000083E 50                          push ax
+  1087 0000083F A1[8500]                    mov ax, [gb2threadrow]
+  1088 00000842 50                          push ax
+  1089 00000843 E899FA                      call gposition 
+  1090 00000846 89F7                        mov di, si
+  1091 00000848 89D8                        mov ax, bx
+  1092 0000084A 8B0E[6A00]                  mov cx, [gb1threadlen]
+  1093 0000084E E8D0FA                      call gthread
+  1094                                      
+  1095 00000851 A1[7F00]                    mov ax, [gb2lettercol]
+  1096 00000854 50                          push ax
+  1097 00000855 A1[8100]                    mov ax, [gb2letterrow]
+  1098 00000858 50                          push ax
+  1099 00000859 E883FA                      call gposition 
+  1100 0000085C 89F7                        mov di, si
+  1101 0000085E A0[8700]                    mov al, [gb2letterchar]
+  1102 00000861 8A26[7E00]                  mov ah, [gb2lettercolor]
+  1103 00000865 268905                      mov [es:di], ax
+  1104                                      
+  1105 00000868 8A1E[8C00]                  mov bl, [gb3char]
+  1106 0000086C 8A3E[8D00]                  mov bh, [gb3color]
+  1107                                      
+  1108 00000870 A1[8800]                    mov ax, [gb3col]
+  1109 00000873 50                          push ax
+  1110 00000874 A1[8A00]                    mov ax, [gb3row]
+  1111 00000877 50                          push ax
+  1112 00000878 E864FA                      call gposition
+  1113 0000087B 89D8                        mov ax, bx
+  1114 0000087D 8B0E[6400]                  mov cx, [gb1w1len]
+  1115 00000881 E8A9FA                      call gprint
+  1116                                      
+  1117 00000884 A1[8800]                    mov ax, [gb3col]
+  1118 00000887 83E801                      sub ax, 1
+  1119 0000088A 50                          push ax
+  1120 0000088B A1[8A00]                    mov ax, [gb3row]
+  1121 0000088E 83C001                      add ax, 1
+  1122 00000891 50                          push ax
+  1123 00000892 E84AFA                      call gposition
+  1124 00000895 89D8                        mov ax, bx
+  1125 00000897 8B0E[6600]                  mov cx, [gb1w2len]
+  1126 0000089B E88FFA                      call gprint
+  1127                                      
+  1128 0000089E A1[8800]                    mov ax, [gb3col]
+  1129 000008A1 83E801                      sub ax, 1
+  1130 000008A4 50                          push ax
+  1131 000008A5 A1[8A00]                    mov ax, [gb3row]
+  1132 000008A8 83C002                      add ax, 2
+  1133 000008AB 50                          push ax
+  1134 000008AC E830FA                      call gposition
+  1135 000008AF 89D8                        mov ax, bx
+  1136 000008B1 8B0E[6600]                  mov cx, [gb1w2len]
+  1137 000008B5 E875FA                      call gprint
+  1138                                      
+  1139 000008B8 A1[8800]                    mov ax, [gb3col]
+  1140 000008BB 83E801                      sub ax, 1
+  1141 000008BE 50                          push ax
+  1142 000008BF A1[8A00]                    mov ax, [gb3row]
+  1143 000008C2 83C003                      add ax, 3
+  1144 000008C5 50                          push ax
+  1145 000008C6 E816FA                      call gposition
+  1146 000008C9 89D8                        mov ax, bx
+  1147 000008CB 8B0E[6600]                  mov cx, [gb1w2len]
+  1148 000008CF E85BFA                      call gprint
+  1149                                      
+  1150 000008D2 A1[8800]                    mov ax, [gb3col]
+  1151 000008D5 50                          push ax
+  1152 000008D6 A1[8A00]                    mov ax, [gb3row]
+  1153 000008D9 83C004                      add ax, 4
+  1154 000008DC 50                          push ax
+  1155 000008DD E8FFF9                      call gposition
+  1156 000008E0 89D8                        mov ax, bx
+  1157 000008E2 8B0E[6400]                  mov cx, [gb1w1len]
+  1158 000008E6 E844FA                      call gprint
+  1159                                      
+  1160 000008E9 A1[8800]                    mov ax, [gb3col]
+  1161 000008EC 83C001                      add ax, 1
+  1162 000008EF 50                          push ax
+  1163 000008F0 A1[8A00]                    mov ax, [gb3row]
+  1164 000008F3 83C005                      add ax, 5
+  1165 000008F6 50                          push ax
+  1166 000008F7 E8E5F9                      call gposition
+  1167 000008FA 89D8                        mov ax, bx
+  1168 000008FC 8B0E[6800]                  mov cx, [gb1w3len]
+  1169 00000900 E82AFA                      call gprint
+  1170                                      
+  1171 00000903 8A1E[CC00]                  mov bl, [gthreadchar]
+  1172 00000907 8A3E[CD00]                  mov bh, [gthreadcolor]
+  1173                                      
+  1174 0000090B A1[9300]                    mov ax, [gb3threadcol]
+  1175 0000090E 50                          push ax
+  1176 0000090F A1[9500]                    mov ax, [gb3threadrow]
+  1177 00000912 50                          push ax
+  1178 00000913 E8C9F9                      call gposition 
+  1179 00000916 89F7                        mov di, si
+  1180 00000918 89D8                        mov ax, bx
+  1181 0000091A 8B0E[6A00]                  mov cx, [gb1threadlen]
+  1182 0000091E E800FA                      call gthread
+  1183                                      
+  1184 00000921 A1[8F00]                    mov ax, [gb3lettercol]
+  1185 00000924 50                          push ax
+  1186 00000925 A1[9100]                    mov ax, [gb3letterrow]
+  1187 00000928 50                          push ax
+  1188 00000929 E8B3F9                      call gposition 
+  1189 0000092C 89F7                        mov di, si
+  1190 0000092E A0[9700]                    mov al, [gb3letterchar]
+  1191 00000931 8A26[8E00]                  mov ah, [gb3lettercolor]
+  1192 00000935 268905                      mov [es:di], ax
+  1193                                      
+  1194 00000938 8A1E[9C00]                  mov bl, [gb4char]
+  1195 0000093C 8A3E[9D00]                  mov bh, [gb4color]
+  1196                                      
+  1197 00000940 A1[9800]                    mov ax, [gb4col]
+  1198 00000943 50                          push ax
+  1199 00000944 A1[9A00]                    mov ax, [gb4row]
+  1200 00000947 50                          push ax
+  1201 00000948 E894F9                      call gposition
+  1202 0000094B 89D8                        mov ax, bx
+  1203 0000094D 8B0E[6400]                  mov cx, [gb1w1len]
+  1204 00000951 E8D9F9                      call gprint
+  1205                                      
+  1206 00000954 A1[9800]                    mov ax, [gb4col]
+  1207 00000957 83E801                      sub ax, 1
+  1208 0000095A 50                          push ax
+  1209 0000095B A1[9A00]                    mov ax, [gb4row]
+  1210 0000095E 83C001                      add ax, 1
+  1211 00000961 50                          push ax
+  1212 00000962 E87AF9                      call gposition
+  1213 00000965 89D8                        mov ax, bx
+  1214 00000967 8B0E[6600]                  mov cx, [gb1w2len]
+  1215 0000096B E8BFF9                      call gprint
+  1216                                      
+  1217 0000096E A1[9800]                    mov ax, [gb4col]
+  1218 00000971 83E801                      sub ax, 1
+  1219 00000974 50                          push ax
+  1220 00000975 A1[9A00]                    mov ax, [gb4row]
+  1221 00000978 83C002                      add ax, 2
+  1222 0000097B 50                          push ax
+  1223 0000097C E860F9                      call gposition
+  1224 0000097F 89D8                        mov ax, bx
+  1225 00000981 8B0E[6600]                  mov cx, [gb1w2len]
+  1226 00000985 E8A5F9                      call gprint
+  1227                                      
+  1228 00000988 A1[9800]                    mov ax, [gb4col]
+  1229 0000098B 83E801                      sub ax, 1
+  1230 0000098E 50                          push ax
+  1231 0000098F A1[9A00]                    mov ax, [gb4row]
+  1232 00000992 83C003                      add ax, 3
+  1233 00000995 50                          push ax
+  1234 00000996 E846F9                      call gposition
+  1235 00000999 89D8                        mov ax, bx
+  1236 0000099B 8B0E[6600]                  mov cx, [gb1w2len]
+  1237 0000099F E88BF9                      call gprint
+  1238                                      
+  1239 000009A2 A1[9800]                    mov ax, [gb4col]
+  1240 000009A5 50                          push ax
+  1241 000009A6 A1[9A00]                    mov ax, [gb4row]
+  1242 000009A9 83C004                      add ax, 4
+  1243 000009AC 50                          push ax
+  1244 000009AD E82FF9                      call gposition
+  1245 000009B0 89D8                        mov ax, bx
+  1246 000009B2 8B0E[6400]                  mov cx, [gb1w1len]
+  1247 000009B6 E874F9                      call gprint
+  1248                                      
+  1249 000009B9 A1[9800]                    mov ax, [gb4col]
+  1250 000009BC 83C001                      add ax, 1
+  1251 000009BF 50                          push ax
+  1252 000009C0 A1[9A00]                    mov ax, [gb4row]
+  1253 000009C3 83C005                      add ax, 5
+  1254 000009C6 50                          push ax
+  1255 000009C7 E815F9                      call gposition
+  1256 000009CA 89D8                        mov ax, bx
+  1257 000009CC 8B0E[6800]                  mov cx, [gb1w3len]
+  1258 000009D0 E85AF9                      call gprint
+  1259                                      
+  1260 000009D3 8A1E[CC00]                  mov bl, [gthreadchar]
+  1261 000009D7 8A3E[CD00]                  mov bh, [gthreadcolor]
+  1262                                      
+  1263 000009DB A1[A300]                    mov ax, [gb4threadcol]
+  1264 000009DE 50                          push ax
+  1265 000009DF A1[A500]                    mov ax, [gb4threadrow]
+  1266 000009E2 50                          push ax
+  1267 000009E3 E8F9F8                      call gposition 
+  1268 000009E6 89F7                        mov di, si
+  1269 000009E8 89D8                        mov ax, bx
+  1270 000009EA 8B0E[6A00]                  mov cx, [gb1threadlen]
+  1271 000009EE E830F9                      call gthread
+  1272                                      
+  1273 000009F1 A1[9F00]                    mov ax, [gb4lettercol]
+  1274 000009F4 50                          push ax
+  1275 000009F5 A1[A100]                    mov ax, [gb4letterrow]
+  1276 000009F8 50                          push ax
+  1277 000009F9 E8E3F8                      call gposition 
+  1278 000009FC 89F7                        mov di, si
+  1279 000009FE A0[A700]                    mov al, [gb4letterchar]
+  1280 00000A01 8A26[9E00]                  mov ah, [gb4lettercolor]
+  1281 00000A05 268905                      mov [es:di], ax
+  1282                                      
+  1283 00000A08 C3                          ret
+  1284                                  
+  1285                                  gclear_single_balloon1:
+  1286 00000A09 50                          push ax
+  1287 00000A0A 53                          push bx
+  1288 00000A0B 51                          push cx
+  1289 00000A0C 52                          push dx
+  1290 00000A0D E8C8F6                      call gplay_pop_sound
+  1291 00000A10 8A1E[0600]                  mov bl, [gspacechar]
+  1292 00000A14 8A3E[0000]                  mov bh, [gbgcolorbyte]
+  1293                                      
+  1294 00000A18 8B16[CE00]                  mov dx, [gclearheight]
+  1295                                  gclear_b1_single:
+  1296 00000A1C A1[6000]                    mov ax, [gb1col]
+  1297 00000A1F 83E801                      sub ax, 1
+  1298 00000A22 50                          push ax
+  1299 00000A23 A1[6200]                    mov ax, [gb1row]
+  1300 00000A26 01D0                        add ax, dx
+  1301 00000A28 83E801                      sub ax, 1
+  1302 00000A2B 50                          push ax
+  1303 00000A2C E8B0F8                      call gposition
+  1304 00000A2F 89D8                        mov ax, bx
+  1305 00000A31 8B0E[D000]                  mov cx, [gclearwidth]
+  1306 00000A35 E8F5F8                      call gprint
+  1307 00000A38 4A                          dec dx
+  1308 00000A39 75E1                        jnz gclear_b1_single
+  1309                                      
+  1310 00000A3B C706[6200]1900              mov word [gb1row], 25
+  1311 00000A41 A1[6200]                    mov ax, [gb1row]
+  1312 00000A44 0306[D400]                  add ax, [gletteroffset]
+  1313 00000A48 A3[7200]                    mov [gb1letterrow], ax
+  1314 00000A4B A1[6200]                    mov ax, [gb1row]
+  1315 00000A4E 0306[D600]                  add ax, [gthreadoffset]
+  1316 00000A52 A3[7600]                    mov [gb1threadrow], ax
+  1317 00000A55 E8A3F6                      call gget_random_letter
+  1318 00000A58 A2[6E00]                    mov [gb1letterchar], al
+  1319                                      
+  1320 00000A5B 8306[4C00]0A                add word [gcurrent_score], 10
+  1321 00000A60 E82501                      call gprint_score_num
+  1322                                  
+  1323 00000A63 5A                          pop dx
+  1324 00000A64 59                          pop cx
+  1325 00000A65 5B                          pop bx
+  1326 00000A66 58                          pop ax
+  1327 00000A67 C3                          ret
+  1328                                  
+  1329                                  gclear_single_balloon2:
+  1330 00000A68 50                          push ax
+  1331 00000A69 53                          push bx
+  1332 00000A6A 51                          push cx
+  1333 00000A6B 52                          push dx
+  1334 00000A6C E869F6                      call gplay_pop_sound
+  1335 00000A6F 8A1E[0600]                  mov bl, [gspacechar]
+  1336 00000A73 8A3E[0000]                  mov bh, [gbgcolorbyte]
+  1337                                      
+  1338 00000A77 8B16[CE00]                  mov dx, [gclearheight]
+  1339                                  gclear_b2_single:
+  1340 00000A7B A1[7800]                    mov ax, [gb2col]
+  1341 00000A7E 83E801                      sub ax, 1
+  1342 00000A81 50                          push ax
+  1343 00000A82 A1[7A00]                    mov ax, [gb2row]
+  1344 00000A85 01D0                        add ax, dx
+  1345 00000A87 83E801                      sub ax, 1
+  1346 00000A8A 50                          push ax
+  1347 00000A8B E851F8                      call gposition
+  1348 00000A8E 89D8                        mov ax, bx
+  1349 00000A90 8B0E[D000]                  mov cx, [gclearwidth]
+  1350 00000A94 E896F8                      call gprint
+  1351 00000A97 4A                          dec dx
+  1352 00000A98 75E1                        jnz gclear_b2_single
+  1353                                      
+  1354 00000A9A C706[7A00]1900              mov word [gb2row], 25
+  1355 00000AA0 A1[7A00]                    mov ax, [gb2row]
+  1356 00000AA3 0306[D400]                  add ax, [gletteroffset]
+  1357 00000AA7 A3[8100]                    mov [gb2letterrow], ax
+  1358 00000AAA A1[7A00]                    mov ax, [gb2row]
+  1359 00000AAD 0306[D600]                  add ax, [gthreadoffset]
+  1360 00000AB1 A3[8500]                    mov [gb2threadrow], ax
+  1361 00000AB4 E844F6                      call gget_random_letter
+  1362 00000AB7 A2[8700]                    mov [gb2letterchar], al
+  1363                                      
+  1364 00000ABA 8306[4C00]0A                add word [gcurrent_score], 10
+  1365 00000ABF E8C600                      call gprint_score_num
+  1366                                  
+  1367 00000AC2 5A                          pop dx
+  1368 00000AC3 59                          pop cx
+  1369 00000AC4 5B                          pop bx
+  1370 00000AC5 58                          pop ax
+  1371 00000AC6 C3                          ret
+  1372                                  
+  1373                                  gclear_single_balloon3:
+  1374 00000AC7 50                          push ax
+  1375 00000AC8 53                          push bx
+  1376 00000AC9 51                          push cx
+  1377 00000ACA 52                          push dx
+  1378 00000ACB E80AF6                      call gplay_pop_sound
+  1379 00000ACE 8A1E[0600]                  mov bl, [gspacechar]
+  1380 00000AD2 8A3E[0000]                  mov bh, [gbgcolorbyte]
+  1381                                      
+  1382 00000AD6 8B16[CE00]                  mov dx, [gclearheight]
+  1383                                  gclear_b3_single:
+  1384 00000ADA A1[8800]                    mov ax, [gb3col]
+  1385 00000ADD 83E801                      sub ax, 1
+  1386 00000AE0 50                          push ax
+  1387 00000AE1 A1[8A00]                    mov ax, [gb3row]
+  1388 00000AE4 01D0                        add ax, dx
+  1389 00000AE6 83E801                      sub ax, 1
+  1390 00000AE9 50                          push ax
+  1391 00000AEA E8F2F7                      call gposition
+  1392 00000AED 89D8                        mov ax, bx
+  1393 00000AEF 8B0E[D000]                  mov cx, [gclearwidth]
+  1394 00000AF3 E837F8                      call gprint
+  1395 00000AF6 4A                          dec dx
+  1396 00000AF7 75E1                        jnz gclear_b3_single
+  1397                                      
+  1398 00000AF9 C706[8A00]1900              mov word [gb3row], 25
+  1399 00000AFF A1[8A00]                    mov ax, [gb3row]
+  1400 00000B02 0306[D400]                  add ax, [gletteroffset]
+  1401 00000B06 A3[9100]                    mov [gb3letterrow], ax
+  1402 00000B09 A1[8A00]                    mov ax, [gb3row]
+  1403 00000B0C 0306[D600]                  add ax, [gthreadoffset]
+  1404 00000B10 A3[9500]                    mov [gb3threadrow], ax
+  1405 00000B13 E8E5F5                      call gget_random_letter
+  1406 00000B16 A2[9700]                    mov [gb3letterchar], al
+  1407                                      
+  1408 00000B19 8306[4C00]0A                add word [gcurrent_score], 10
+  1409 00000B1E E86700                      call gprint_score_num
+  1410                                  
+  1411 00000B21 5A                          pop dx
+  1412 00000B22 59                          pop cx
+  1413 00000B23 5B                          pop bx
+  1414 00000B24 58                          pop ax
+  1415 00000B25 C3                          ret
+  1416                                  
+  1417                                  gclear_single_balloon4:
+  1418 00000B26 50                          push ax
+  1419 00000B27 53                          push bx
+  1420 00000B28 51                          push cx
+  1421 00000B29 52                          push dx
+  1422 00000B2A E8ABF5                      call gplay_pop_sound
+  1423 00000B2D 8A1E[0600]                  mov bl, [gspacechar]
+  1424 00000B31 8A3E[0000]                  mov bh, [gbgcolorbyte]
+  1425                                      
+  1426 00000B35 8B16[CE00]                  mov dx, [gclearheight]
+  1427                                  gclear_b4_single:
+  1428 00000B39 A1[9800]                    mov ax, [gb4col]
+  1429 00000B3C 83E801                      sub ax, 1
+  1430 00000B3F 50                          push ax
+  1431 00000B40 A1[9A00]                    mov ax, [gb4row]
+  1432 00000B43 01D0                        add ax, dx
+  1433 00000B45 83E801                      sub ax, 1
+  1434 00000B48 50                          push ax
+  1435 00000B49 E893F7                      call gposition
+  1436 00000B4C 89D8                        mov ax, bx
+  1437 00000B4E 8B0E[D000]                  mov cx, [gclearwidth]
+  1438 00000B52 E8D8F7                      call gprint
+  1439 00000B55 4A                          dec dx
+  1440 00000B56 75E1                        jnz gclear_b4_single
+  1441                                      
+  1442 00000B58 C706[9A00]1900              mov word [gb4row], 25
+  1443 00000B5E A1[9A00]                    mov ax, [gb4row]
+  1444 00000B61 0306[D400]                  add ax, [gletteroffset]
+  1445 00000B65 A3[A100]                    mov [gb4letterrow], ax
+  1446 00000B68 A1[9A00]                    mov ax, [gb4row]
+  1447 00000B6B 0306[D600]                  add ax, [gthreadoffset]
+  1448 00000B6F A3[A500]                    mov [gb4threadrow], ax
+  1449 00000B72 E886F5                      call gget_random_letter
+  1450 00000B75 A2[A700]                    mov [gb4letterchar], al
+  1451                                      
+  1452 00000B78 8306[4C00]0A                add word [gcurrent_score], 10
+  1453 00000B7D E80800                      call gprint_score_num
+  1454                                  
+  1455 00000B80 5A                          pop dx
+  1456 00000B81 59                          pop cx
+  1457 00000B82 5B                          pop bx
+  1458 00000B83 58                          pop ax
+  1459 00000B84 C3                          ret
+  1460                                  
+  1461                                  gprint_score_num:
+  1462 00000B85 50                          push ax
+  1463 00000B86 53                          push bx
+  1464 00000B87 51                          push cx
+  1465 00000B88 52                          push dx
+  1466 00000B89 57                          push di
+  1467 00000B8A 06                          push es
+  1468                                      
+  1469 00000B8B A1[4900]                    mov ax, [gscorecol]
+  1470 00000B8E 0306[4500]                  add ax, [gscorelength]
+  1471 00000B92 83C001                      add ax, 1
+  1472 00000B95 50                          push ax
+  1473 00000B96 A1[4700]                    mov ax, [gscorerow]
+  1474 00000B99 50                          push ax
+  1475 00000B9A E842F7                      call gposition
+  1476 00000B9D 89F7                        mov di, si
+  1477                                      
+  1478 00000B9F A1[0100]                    mov ax, [gvideomembase]
+  1479 00000BA2 8EC0                        mov es, ax
+  1480                                      
+  1481 00000BA4 A1[4C00]                    mov ax, [gcurrent_score]
+  1482 00000BA7 BB0A00                      mov bx, 10
+  1483 00000BAA B90000                      mov cx, 0
+  1484                                      
+  1485                                  gget_digits:
+  1486 00000BAD 31D2                        xor dx, dx
+  1487 00000BAF F7F3                        div bx
+  1488 00000BB1 52                          push dx
+  1489 00000BB2 41                          inc cx
+  1490 00000BB3 83F800                      cmp ax, 0
+  1491 00000BB6 75F5                        jne gget_digits
+  1492                                      
+  1493 00000BB8 8A26[4B00]                  mov ah, [gscoretextcolor]
+  1494                                  gprint_digits:
+  1495 00000BBC 5A                          pop dx
+  1496 00000BBD 80C230                      add dl, 0x30
+  1497 00000BC0 88D0                        mov al, dl
+  1498 00000BC2 268905                      mov [es:di], ax
+  1499 00000BC5 83C702                      add di, 2
+  1500 00000BC8 E2F2                        loop gprint_digits
+  1501                                      
+  1502 00000BCA 07                          pop es
+  1503 00000BCB 5F                          pop di
+  1504 00000BCC 5A                          pop dx
+  1505 00000BCD 59                          pop cx
+  1506 00000BCE 5B                          pop bx
+  1507 00000BCF 58                          pop ax
+  1508 00000BD0 C3                          ret
+  1509                                  
+  1510                                  gprint_time_num:
+  1511 00000BD1 50                          push ax
+  1512 00000BD2 53                          push bx
+  1513 00000BD3 51                          push cx
+  1514 00000BD4 52                          push dx
+  1515 00000BD5 57                          push di
+  1516 00000BD6 06                          push es
+  1517                                      
+  1518 00000BD7 A1[5700]                    mov ax, [gtimecol]
+  1519 00000BDA 0306[5300]                  add ax, [gtimelength]
+  1520 00000BDE 83C001                      add ax, 1
+  1521 00000BE1 50                          push ax
+  1522 00000BE2 A1[5500]                    mov ax, [gtimerow]
+  1523 00000BE5 50                          push ax
+  1524 00000BE6 E8F6F6                      call gposition
+  1525 00000BE9 89F7                        mov di, si
+  1526                                      
+  1527 00000BEB A1[0100]                    mov ax, [gvideomembase]
+  1528 00000BEE 8EC0                        mov es, ax
+  1529                                      
+  1530 00000BF0 A1[5A00]                    mov ax, [gtimer_min]
+  1531 00000BF3 0430                        add al, 0x30
+  1532 00000BF5 8A26[5900]                  mov ah, [gtimetextcolor]
+  1533 00000BF9 268905                      mov [es:di], ax
+  1534 00000BFC 83C702                      add di, 2
+  1535                                      
+  1536 00000BFF B03A                        mov al, ':'
+  1537 00000C01 8A26[5900]                  mov ah, [gtimetextcolor]
+  1538 00000C05 268905                      mov [es:di], ax
+  1539 00000C08 83C702                      add di, 2
+  1540                                      
+  1541 00000C0B A1[5C00]                    mov ax, [gtimer_sec]
+  1542 00000C0E 31D2                        xor dx, dx
+  1543 00000C10 BB0A00                      mov bx, 10
+  1544 00000C13 F7F3                        div bx
+  1545 00000C15 0430                        add al, 0x30
+  1546 00000C17 8A26[5900]                  mov ah, [gtimetextcolor]
+  1547 00000C1B 268905                      mov [es:di], ax
+  1548 00000C1E 83C702                      add di, 2
+  1549                                      
+  1550 00000C21 88D0                        mov al, dl
+  1551 00000C23 0430                        add al, 0x30
+  1552 00000C25 8A26[5900]                  mov ah, [gtimetextcolor]
+  1553 00000C29 268905                      mov [es:di], ax
+  1554                                      
+  1555 00000C2C 07                          pop es
+  1556 00000C2D 5F                          pop di
+  1557 00000C2E 5A                          pop dx
+  1558 00000C2F 59                          pop cx
+  1559 00000C30 5B                          pop bx
+  1560 00000C31 58                          pop ax
+  1561 00000C32 C3                          ret
+  1562                                  	
+  1563                                  go_space:
+  1564                                      call draw_gpause_screen
+  1564          ******************       error: symbol `draw_gpause_screen' not defined
